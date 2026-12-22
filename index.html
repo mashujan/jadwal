@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Papan Jadwal Rumah</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0a1e3c" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Sans:wght@500;600;700&family=Inter:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
@@ -2441,10 +2444,24 @@
     }
 
     /* =========================================================================
-       MODAL PENGATURAN & CLOUD SYNC
+       MODAL PENGATURAN, WAKE LOCK, FULLSCREEN LANDSCAPE, & CLOUD SYNC
        ========================================================================= */
     const modal = document.getElementById("settingsModal");
     const modalMsg = document.getElementById("modalMsg");
+
+    // 1. Tahan Layar Tetap Menyala Otomatis (Screen Wake Lock API)
+    let wakeLockObj = null;
+    async function keepScreenAwake() {
+      if (!("wakeLock" in navigator)) return;
+      try {
+        wakeLockObj = await navigator.wakeLock.request("screen");
+        wakeLockObj.addEventListener("release", () => { wakeLockObj = null; });
+      } catch (err) {}
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") keepScreenAwake();
+    });
 
     function openSettings() {
       document.getElementById("inEndpoint").value = appConfig.endpointUrl || "";
@@ -2471,13 +2488,33 @@
       modal.classList.remove("open");
     }
 
-    function toggleFullscreen() {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
+    // 2. Fullscreen + Kunci Orientasi Landscape
+    async function toggleFullscreen() {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen?.();
+          await screen.orientation?.lock?.("landscape").catch(() => {});
+        } else {
+          await document.exitFullscreen?.();
+        }
+      } catch (err) {}
     }
+
+    // 3. Sentuhan pertama pada layar (di luar tombol/modal) otomatis aktifkan Wake Lock & Fullscreen Landscape
+    let autoFsDone = false;
+    document.addEventListener("pointerdown", (e) => {
+      keepScreenAwake();
+      if (autoFsDone) return;
+      if (e.target.closest(".footer-tools, .modal-backdrop")) return;
+      if (!document.fullscreenElement && !window.matchMedia("(display-mode: fullscreen)").matches) {
+        autoFsDone = true;
+        document.documentElement.requestFullscreen?.()
+          .then(() => screen.orientation?.lock?.("landscape").catch(() => {}))
+          .catch(() => {});
+      } else {
+        autoFsDone = true;
+      }
+    });
 
     document.getElementById("inFont").addEventListener("change", (e) => {
       applyFontChoice(e.target.value);
@@ -2633,6 +2670,7 @@
        INISIALISASI
        ========================================================================= */
     function init() {
+      keepScreenAwake();
       applyFontChoice(appConfig.fontChoice);
 
       const cached = loadCache();
@@ -2685,4 +2723,3 @@
   </script>
 </body>
 </html>
-
