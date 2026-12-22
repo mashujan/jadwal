@@ -95,6 +95,7 @@
       grid-template-rows: auto 1fr var(--footer-height);
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       background: var(--bg-surface);
     }
 
@@ -2502,7 +2503,7 @@
 
     // 3. Sentuhan pertama pada layar (di luar tombol/modal) otomatis aktifkan Wake Lock & Fullscreen Landscape
     let autoFsDone = false;
-    document.addEventListener("pointerdown", (e) => {
+    document.addEventListener("click", (e) => {
       keepScreenAwake();
       if (autoFsDone) return;
       if (e.target.closest(".footer-tools, .modal-backdrop")) return;
