@@ -2671,6 +2671,9 @@
        ========================================================================= */
     function init() {
       keepScreenAwake();
+	  if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
       applyFontChoice(appConfig.fontChoice);
 
       const cached = loadCache();
