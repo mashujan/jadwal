@@ -1,4 +1,3 @@
-<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
@@ -9,10 +8,12 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Sans:wght@500;600;700&family=Inter:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     /* =========================================================================
-       KUSTOMISASI TAMPILAN — TULISAN BESAR UNTUK TABLET 10.1" (1920x1200)
+       KUSTOMISASI TAMPILAN — TABLET 10.1" (1920x1200)
        ========================================================================= */
     :root {
       --header-bg-start: #0a1e3c;
@@ -51,6 +52,22 @@
       --red-holiday-bg: #fef2f2;
       --red-holiday-border: #fca5a5;
 
+      /* Warna Berita Lalu Lintas (Oranye Negatif / Hijau Positif / Biru Netral) */
+      --news-neg-border: #ea580c;
+      --news-neg-bg: #fff7ed;
+      --news-neg-frame: #fed7aa;
+      --news-neg-text: #c2410c;
+
+      --news-pos-border: #16a34a;
+      --news-pos-bg: #f0fdf4;
+      --news-pos-frame: #bbf7d0;
+      --news-pos-text: #15803d;
+
+      --news-neu-border: #0284c7;
+      --news-neu-bg: #f0f9ff;
+      --news-neu-frame: #bae6fd;
+      --news-neu-text: #0369a1;
+
       --font-sans: "Inter", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif;
 
       --size-board-title: clamp(1.45rem, 2.1vw, 2.25rem);
@@ -65,9 +82,9 @@
       --size-title-right: clamp(1.02rem, 1.22vw, 1.24rem);
       --size-loc-right: clamp(0.84rem, 0.96vw, 0.96rem);
 
-      --size-traffic-title: clamp(0.98rem, 1.15vw, 1.18rem);
-      --size-traffic-summary: clamp(0.84rem, 0.96vw, 0.96rem);
-      --size-traffic-meta: clamp(0.76rem, 0.88vw, 0.88rem);
+      --size-traffic-title: clamp(0.96rem, 1.12vw, 1.14rem);
+      --size-traffic-summary: clamp(0.82rem, 0.94vw, 0.94rem);
+      --size-traffic-meta: clamp(0.74rem, 0.84vw, 0.84rem);
 
       --col-split: 55fr 45fr;
       --footer-height: 50px;
@@ -90,6 +107,12 @@
       font-feature-settings: "tnum" 1;
     }
 
+    .inline-svg {
+      display: inline-block;
+      vertical-align: -0.15em;
+      flex-shrink: 0;
+    }
+
     .app-shell {
       display: grid;
       grid-template-rows: auto 1fr var(--footer-height);
@@ -97,6 +120,66 @@
       height: 100vh;
       height: 100dvh;
       background: var(--bg-surface);
+      position: relative;
+    }
+
+    /* ================= RIBBON NOTIFIKASI DENGAN PROGRESS BAR TIMER ================= */
+    .ribbon-toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-150%);
+      z-index: 150;
+      min-width: min(360px, 90vw);
+      max-width: 92vw;
+      border-radius: 12px;
+      background: #0f294a;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      box-shadow: 0 16px 38px rgba(15, 23, 42, 0.4);
+      overflow: hidden;
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+
+    .ribbon-toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    .ribbon-toast.is-success { background: #15803d; }
+    .ribbon-toast.is-warn    { background: #c2410c; }
+    .ribbon-toast.is-error   { background: #b91c1c; }
+
+    .ribbon-body {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 20px 14px 20px;
+      font-size: clamp(0.92rem, 1.08vw, 1.05rem);
+      font-weight: 700;
+    }
+
+    .ribbon-progress-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .ribbon-progress-fill {
+      width: 100%;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.9);
+      transform-origin: left center;
+    }
+
+    .ribbon-progress-fill.running {
+      animation: ribbon-countdown var(--ribbon-dur, 4000ms) linear 1 forwards;
+    }
+
+    @keyframes ribbon-countdown {
+      from { transform: scaleX(1); }
+      to   { transform: scaleX(0); }
     }
 
     /* ================= HEADER BIRU TUA ================= */
@@ -106,9 +189,9 @@
       border-bottom: 3px solid var(--header-border);
       padding: clamp(9px, 1.15vh, 14px) clamp(14px, 1.9vw, 28px);
       display: grid;
-      grid-template-columns: minmax(140px, 1fr) auto minmax(180px, 1fr);
+      grid-template-columns: auto 1fr auto;
       align-items: center;
-      gap: clamp(10px, 1.4vw, 20px);
+      gap: clamp(12px, 1.6vw, 24px);
     }
 
     .header-brand {
@@ -129,43 +212,51 @@
     }
 
     .board-subtitle {
-      font-size: clamp(0.82rem, 0.94vw, 0.96rem);
+      font-size: clamp(0.76rem, 0.9vw, 0.94rem);
       color: var(--header-sub);
       font-weight: 500;
-      white-space: nowrap;
+      line-height: 1.2;
     }
 
+    /* UKURAN BOX CUACA FIXED BERDASARKAN SKENARIO TEKS TERPANJANG */
     .weather-center-box {
       justify-self: center;
+      width: clamp(472px, 39vw, 570px);
+      min-height: 78px;
       background: var(--header-card-bg);
       border: 1px solid var(--header-card-border);
       border-radius: 10px;
-      padding: 7px 14px;
+      padding: 8px 13px;
       display: grid;
-      grid-template-columns: auto auto auto;
-      align-items: stretch;
-      column-gap: 12px;
+      grid-template-columns: 42px 1.24fr 1fr;
+      align-items: center;
+      column-gap: 10px;
     }
 
     .w-emoji-cell {
-      font-size: clamp(2.2rem, 3vw, 3rem);
-      line-height: 1;
+      width: 42px;
+      height: 42px;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding-right: 2px;
+    }
+
+    .w-emoji-cell svg {
+      width: 40px;
+      height: 40px;
     }
 
     .w-left-col {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 2px;
+      gap: 3px;
+      min-width: 0;
       text-align: left;
     }
 
     .w-cond-line {
-      font-size: clamp(1.06rem, 1.32vw, 1.34rem);
+      font-size: clamp(0.96rem, 1.18vw, 1.24rem);
       font-weight: 800;
       color: #ffffff;
       line-height: 1.15;
@@ -175,25 +266,16 @@
     .w-temp-line {
       display: flex;
       align-items: baseline;
-      gap: 7px;
+      gap: 6px;
       line-height: 1.15;
       white-space: nowrap;
     }
 
-    .w-temp-main {
-      font-size: clamp(0.95rem, 1.12vw, 1.14rem);
-      font-weight: 700;
-      color: #f1f5f9;
-    }
-
-    .w-temp-feels {
-      font-size: clamp(0.74rem, 0.84vw, 0.84rem);
-      font-weight: 500;
-      color: var(--header-sub);
-    }
+    .w-temp-main { font-size: clamp(0.88rem, 1.04vw, 1.08rem); font-weight: 700; color: #f1f5f9; }
+    .w-temp-feels { font-size: clamp(0.7rem, 0.8vw, 0.82rem); font-weight: 500; color: var(--header-sub); }
 
     .w-pred-line {
-      font-size: clamp(0.76rem, 0.88vw, 0.88rem);
+      font-size: clamp(0.72rem, 0.84vw, 0.86rem);
       font-weight: 600;
       color: var(--header-accent);
       text-align: left;
@@ -205,19 +287,19 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 3px;
-      padding-left: 14px;
+      gap: 4px;
+      padding-left: 11px;
       border-left: 1px solid rgba(255, 255, 255, 0.25);
-      font-size: clamp(0.76rem, 0.88vw, 0.88rem);
+      font-size: clamp(0.7rem, 0.82vw, 0.84rem);
       font-weight: 600;
       color: #e2e8f0;
       white-space: nowrap;
     }
 
-    .w-meta-row { display: flex; align-items: center; gap: 6px; }
-    .sun-pair { display: inline-flex; align-items: center; gap: 16px; }
-    .sun-item { display: inline-flex; align-items: center; gap: 5px; }
-    .hdr-svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--header-accent); }
+    .w-meta-row { display: flex; align-items: center; gap: 5px; }
+    .sun-pair { display: inline-flex; align-items: center; gap: 10px; }
+    .sun-item { display: inline-flex; align-items: center; gap: 4px; }
+    .hdr-svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--header-accent); }
 
     .header-clock {
       justify-self: end;
@@ -274,17 +356,8 @@
       overflow: hidden;
     }
 
-    .column-today {
-      background: var(--bg-surface);
-      border-right: 1px solid var(--border-line);
-    }
-
-    .column-right {
-      background: #fafbfc;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
+    .column-today { background: var(--bg-surface); border-right: 1px solid var(--border-line); }
+    .column-right { background: #fafbfc; display: flex; flex-direction: column; gap: 10px; }
 
     .right-top-section {
       flex: 1;
@@ -308,12 +381,28 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      padding-bottom: 7px;
+      padding: 4px 6px 7px 6px;
       border-bottom: 2px solid var(--text-main);
       flex-shrink: 0;
     }
-
     .column-right .col-header { border-bottom-color: var(--border-strong); }
+
+    .col-header.is-holiday-day {
+      background: var(--red-holiday-bg);
+      border-bottom-color: var(--red-holiday);
+      border-radius: 6px 6px 0 0;
+    }
+    .col-header.is-holiday-day .col-title {
+      color: var(--red-holiday);
+    }
+
+    .col-header-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
 
     .col-title {
       font-size: var(--size-col-heading);
@@ -322,19 +411,8 @@
       letter-spacing: 0.01em;
     }
 
-    .traffic-header-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .traffic-section-title {
-      font-size: clamp(0.95rem, 1.15vw, 1.15rem);
-      font-weight: 800;
-      color: #0a1e3c;
-      letter-spacing: 0.02em;
-    }
+    .traffic-header-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .traffic-section-title { font-size: clamp(0.95rem, 1.15vw, 1.15rem); font-weight: 800; color: #0a1e3c; letter-spacing: 0.02em; }
 
     .page-indicator {
       display: none;
@@ -350,13 +428,7 @@
     }
     .page-indicator.visible { display: inline-flex; }
 
-    .today-stack {
-      display: flex;
-      flex-direction: column;
-      flex: 1;
-      min-height: 0;
-      overflow: hidden;
-    }
+    .today-stack { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 
     /* ================= EVENT TERDEKAT ================= */
     .nearest-wrapper {
@@ -400,15 +472,9 @@
       min-width: clamp(122px, 11vw, 152px);
       text-align: center;
     }
-
     .nearest-box.is-urgent .nearest-left { border-right-color: #fecaca; }
 
-    .nearest-time {
-      font-size: var(--size-time-left);
-      font-weight: 800;
-      color: var(--text-main);
-      white-space: nowrap;
-    }
+    .nearest-time { font-size: var(--size-time-left); font-weight: 800; color: var(--text-main); white-space: nowrap; }
 
     .nearest-tag {
       padding: 2px 8px;
@@ -421,32 +487,11 @@
       text-transform: uppercase;
       white-space: nowrap;
     }
-
     .nearest-box.is-urgent .nearest-tag { background: #dc2626; font-weight: 900; }
 
-    .nearest-right {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 3px;
-      padding-left: 14px;
-      min-width: 0;
-    }
-
-    .nearest-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .nearest-title {
-      font-size: clamp(1.14rem, 1.46vw, 1.48rem);
-      font-weight: 800;
-      font-style: normal;
-      color: var(--text-main);
-      min-width: 0;
-    }
+    .nearest-right { display: flex; flex-direction: column; justify-content: center; gap: 3px; padding-left: 14px; min-width: 0; }
+    .nearest-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .nearest-title { font-size: clamp(1.14rem, 1.46vw, 1.48rem); font-weight: 800; color: var(--text-main); min-width: 0; }
 
     .nearest-countdown {
       padding: 3px 10px;
@@ -459,51 +504,24 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
-
-    .nearest-box.is-urgent .nearest-countdown {
-      background: #dc2626;
-      border-color: #b91c1c;
-      color: #ffffff;
-    }
+    .nearest-box.is-urgent .nearest-countdown { background: #dc2626; border-color: #b91c1c; color: #ffffff; }
 
     .nearest-location {
       font-size: var(--size-loc-left);
       color: var(--text-body);
       font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     /* ================= EVENT SEPANJANG HARI ================= */
-    .today-allday-section {
-      display: none;
-      flex-direction: column;
-      gap: 4px;
-      flex-shrink: 0;
-    }
+    .today-allday-section { display: none; flex-direction: column; gap: 4px; flex-shrink: 0; }
     .today-allday-section.has-items { display: flex; }
+    .today-allday-section.pos-top { order: 2; padding: 7px 0 10px 0; margin-bottom: 8px; border-bottom: 2px solid var(--border-strong); }
+    .today-allday-section.pos-bottom { order: 4; margin-top: auto; padding-top: 8px; border-top: 2px solid var(--border-strong); }
 
-    .today-allday-section.pos-top {
-      order: 2;
-      padding: 7px 0 10px 0;
-      margin-bottom: 8px;
-      border-bottom: 2px solid var(--border-strong);
-    }
-
-    .today-allday-section.pos-bottom {
-      order: 4;
-      margin-top: auto;
-      padding-top: 8px;
-      border-top: 2px solid var(--border-strong);
-    }
-
-    .allday-section-head {
-      font-size: 0.74rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      margin-bottom: 2px;
-    }
-
+    .allday-section-head { font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 2px; }
     .allday-rows-wrap { display: flex; flex-direction: column; }
 
     .allday-row {
@@ -518,59 +536,22 @@
     }
     .allday-row:last-child { border-bottom: none; }
 
-    .allday-row.is-holiday {
-      background: var(--red-holiday-bg);
-      border-left-color: var(--red-holiday);
-    }
-
-    .allday-tag-col {
-      font-size: 0.78rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--text-muted);
-      padding-top: 3px;
-    }
-    .allday-row.is-holiday .allday-tag-col { color: var(--red-holiday); }
+    .allday-tag-col { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); padding-top: 3px; }
 
     /* ================= VIEWPORT DAFTAR & PAGINASI ================= */
-    .today-agenda-viewport {
-      order: 3;
-      flex: 1;
-      min-height: 0;
-      position: relative;
-      overflow: hidden;
-      margin-top: 2px;
-    }
-
-    .box-viewport {
-      flex: 1;
-      min-height: 0;
-      position: relative;
-      overflow: hidden;
-      margin-top: 2px;
-    }
-
+    .today-agenda-viewport { order: 3; flex: 1; min-height: 0; position: relative; overflow: hidden; margin-top: 2px; }
+    .box-viewport { flex: 1; min-height: 0; position: relative; overflow: hidden; margin-top: 2px; }
     .agenda-list { display: flex; flex-direction: column; height: 100%; }
 
     .agenda-list.animate-fade,
-    .traffic-single-card.animate-fade {
-      animation: pageFade 0.35s ease;
-    }
+    .traffic-single-card.animate-fade { animation: pageFade 0.35s ease; }
 
     @keyframes pageFade {
       from { opacity: 0.25; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    .agenda-measure {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
+    .agenda-measure { position: absolute; top: 0; left: 0; right: 0; visibility: hidden; pointer-events: none; }
 
     .agenda-row {
       display: grid;
@@ -581,37 +562,48 @@
       border-bottom: 1px solid var(--border-line);
       border-left: 6px solid var(--ev-color, #94a3b8);
     }
-
     .agenda-row.is-ongoing { background: var(--bg-ongoing); }
 
-    .row-time {
-      font-size: var(--size-time-left);
-      font-weight: 800;
-      color: var(--text-main);
-      line-height: 1.25;
+    .row-time { font-size: var(--size-time-left); font-weight: 800; color: var(--text-main); line-height: 1.25; white-space: nowrap; }
+
+    .allday-two-line,
+    .allday-tag-col.allday-two-line,
+    .right-top-section .row-time.allday-two-line {
+      display: flex !important;
+      flex-direction: column !important;
+      align-items: flex-start !important;
+      justify-content: center;
+      gap: 1px;
+      padding-top: 0 !important;
+      line-height: 1.12 !important;
+      font-size: clamp(0.76rem, 0.86vw, 0.88rem) !important;
+      font-weight: 700 !important;
+      color: var(--text-muted) !important;
+      white-space: normal !important;
+    }
+
+    .allday-two-line span {
+      display: block;
+      white-space: nowrap;
+    }
+
+    .badge-notif {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      font-size: clamp(0.64rem, 0.72vw, 0.72rem);
+      font-weight: 700;
       white-space: nowrap;
     }
 
     .row-content { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-
-    .row-title-line {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .row-title {
-      font-size: var(--size-title-left);
-      font-weight: 700;
-      font-style: normal;
-      color: var(--text-main);
-      line-height: 1.22;
-      min-width: 0;
-    }
-
-    .allday-row.is-holiday .row-title { color: var(--red-holiday); }
-
+    .row-title-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-title { font-size: var(--size-title-left); font-weight: 700; font-style: normal; color: var(--text-main); line-height: 1.22; min-width: 0; }
     .row-badges { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 
     .badge-ongoing {
@@ -648,9 +640,11 @@
       color: var(--text-muted);
       font-weight: 500;
       line-height: 1.28;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    /* Kolom Kanan Atas (JADWAL BERIKUTNYA) */
     .day-group-head {
       display: flex;
       align-items: center;
@@ -667,13 +661,7 @@
       text-transform: capitalize;
     }
     .day-group-head:first-child { margin-top: 0; }
-
-    .day-group-head.is-holiday-day {
-      background: var(--red-holiday-bg);
-      border-bottom-color: var(--red-holiday-border);
-      color: var(--red-holiday);
-    }
-
+    .day-group-head.is-holiday-day { background: var(--red-holiday-bg); border-bottom-color: var(--red-holiday-border); color: var(--red-holiday); }
     .day-holiday-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 
     .day-holiday-pill {
@@ -688,47 +676,89 @@
 
     .agenda-row.is-allday-top { background: #f8fafc; }
 
-    .right-top-section .agenda-row {
-      grid-template-columns: clamp(98px, 9.6vw, 130px) 1fr;
-      gap: 10px;
-      padding: 6px 9px;
-      border-left-width: 5px;
-    }
+    .right-top-section .agenda-row { grid-template-columns: clamp(98px, 9.6vw, 130px) 1fr; gap: 10px; padding: 6px 9px; border-left-width: 5px; }
     .right-top-section .row-time { font-size: var(--size-time-right); }
     .right-top-section .row-title { font-size: var(--size-title-right); }
     .right-top-section .row-location { font-size: var(--size-loc-right); }
-
-    /* ================= KARTU TUNGGAL INFORMASI LALU LINTAS (DENGAN REKAP ISI) ================= */
-    .traffic-single-card {
-      background: #ffffff;
-      border: 1px solid var(--border-line);
-      border-left: 6px solid #1e406d;
-      border-radius: 8px;
-      padding: 10px 13px;
+	.right-top-section .row-time.allday-two-line {
       display: flex;
       flex-direction: column;
+      line-height: 1.15;
+      font-size: clamp(0.76rem, 0.86vw, 0.86rem);
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* ================= KARTU INFORMASI LALU LINTAS — FIXED HEIGHT ================= */
+    .traffic-single-card {
+      height: clamp(120px, 13.8vh, 148px);
+      background: var(--news-neu-bg);
+      border: 1px solid var(--news-neu-frame);
+      border-left: 6px solid var(--news-neu-border);
+      border-radius: 8px;
+      padding: 9px 13px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
       gap: 4px;
+      overflow: hidden;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
     }
 
-    .traffic-single-card.is-transit {
-      border-left-color: #dc2626;
-      background: #fffafa;
-      border-color: #fecaca;
+    .traffic-single-card.sent-negative {
+      background: var(--news-neg-bg);
+      border-color: var(--news-neg-frame);
+      border-left-color: var(--news-neg-border);
+    }
+
+    .traffic-single-card.sent-positive {
+      background: var(--news-pos-bg);
+      border-color: var(--news-pos-frame);
+      border-left-color: var(--news-pos-border);
+    }
+
+    .traffic-single-card.is-empty {
+      justify-content: center;
+      background: #ffffff;
+      border-color: var(--border-line);
+      border-left-color: var(--border-strong);
     }
 
     .traffic-card-meta {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 7px;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      overflow: hidden;
       font-size: var(--size-traffic-meta);
       color: var(--text-muted);
       font-weight: 600;
+      flex-shrink: 0;
     }
 
-    .traffic-age { font-weight: 800; color: #0284c7; }
-    .traffic-single-card.is-transit .traffic-age { color: #dc2626; }
+    .traffic-age { font-weight: 800; color: var(--news-neu-text); }
+    .traffic-single-card.sent-negative .traffic-age { color: var(--news-neg-text); }
+    .traffic-single-card.sent-positive .traffic-age { color: var(--news-pos-text); }
+
+    .traffic-sent-pill {
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: rgba(2, 132, 199, 0.14);
+      color: var(--news-neu-text);
+    }
+    .traffic-single-card.sent-negative .traffic-sent-pill {
+      background: rgba(234, 88, 12, 0.15);
+      color: var(--news-neg-text);
+    }
+    .traffic-single-card.sent-positive .traffic-sent-pill {
+      background: rgba(22, 163, 74, 0.15);
+      color: var(--news-pos-text);
+    }
 
     .traffic-card-title {
       font-size: var(--size-traffic-title);
@@ -739,13 +769,14 @@
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
       overflow: hidden;
+      flex-shrink: 0;
     }
 
     .traffic-card-summary {
       font-size: var(--size-traffic-summary);
       font-weight: 500;
       color: var(--text-body);
-      line-height: 1.32;
+      line-height: 1.28;
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
@@ -754,7 +785,7 @@
 
     .empty-box { padding: 18px 8px; color: var(--text-muted); font-size: 0.98rem; }
 
-    /* ================= FOOTER RUNNING TEXT BESAR ================= */
+    /* ================= FOOTER RUNNING TEXT + SYNC 3 BARIS GAP LEGA (50PX) ================= */
     .bottom-footer {
       display: grid;
       grid-template-columns: 1fr auto auto;
@@ -781,7 +812,10 @@
       white-space: nowrap;
       padding-left: 100%;
       will-change: transform;
-      animation: ticker-single-pass var(--ticker-duration, 22s) linear infinite;
+    }
+
+    .ticker-track.is-scrolling {
+      animation: ticker-single-pass var(--ticker-duration, 20s) linear 1 forwards;
     }
 
     .ticker-text {
@@ -799,20 +833,30 @@
     .footer-status {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
+      gap: 8px;
       white-space: nowrap;
-      font-size: clamp(0.78rem, 0.9vw, 0.9rem);
-      font-weight: 700;
       color: #f1f5f9;
-      padding: 0 12px;
+      padding: 0 11px;
       border-left: 1px solid rgba(255, 255, 255, 0.22);
       height: 100%;
       background: var(--footer-bg);
     }
 
-    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #94a3b8; flex-shrink: 0; }
     .footer-status.online .status-dot { background: #4ade80; box-shadow: 0 0 8px rgba(74, 222, 128, 0.7); }
     .footer-status.offline .status-dot { background: #f87171; box-shadow: 0 0 8px rgba(248, 113, 113, 0.7); }
+
+    .sync-stack-3 {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2.5px;
+      line-height: 1.05;
+    }
+
+    .sync-label { font-size: 0.56rem; font-weight: 400; color: #cbd5e1; }
+    .sync-date-line { font-size: 0.62rem; font-weight: 600; color: #ffffff; text-transform: capitalize; }
+    .sync-time-line { font-size: 0.65rem; font-weight: 700; color: #7dd3fc; }
 
     .footer-tools {
       display: inline-flex;
@@ -840,13 +884,13 @@
     }
     .tool-btn:hover { background: rgba(255, 255, 255, 0.26); }
 
-    /* ================= POPUP NOTIFIKASI OTOMATIS ================= */
+    /* ================= POPUP NOTIFIKASI OTOMATIS (DI ATAS MODAL SETTINGS: Z-INDEX 120) ================= */
     .alert-popup-backdrop {
       position: fixed;
       inset: 0;
       background: rgba(10, 30, 60, 0.58);
       backdrop-filter: blur(4px);
-      z-index: 90;
+      z-index: 120;
       display: none;
       align-items: center;
       justify-content: center;
@@ -871,6 +915,9 @@
     .popup-badge-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 
     .popup-alert-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       padding: 7px 15px;
       border-radius: 8px;
       background: #dc2626;
@@ -885,11 +932,11 @@
     .popup-title { font-size: clamp(1.65rem, 2.35vw, 2.25rem); font-weight: 800; color: var(--text-main); line-height: 1.2; }
     .popup-meta { font-size: clamp(1.08rem, 1.35vw, 1.28rem); font-weight: 600; color: var(--text-body); }
 
-    /* ================= MODAL PENGATURAN ================= */
+    /* ================= MODAL PENGATURAN MODERN ================= */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.58);
+      background: rgba(15, 23, 42, 0.6);
       backdrop-filter: blur(4px);
       z-index: 100;
       display: none;
@@ -900,52 +947,154 @@
     .modal-backdrop.open { display: flex; }
 
     .modal-card {
-      width: min(740px, 100%);
+      width: min(780px, 100%);
       max-height: 92vh;
       overflow-y: auto;
       background: #ffffff;
       border: 1px solid var(--border-strong);
-      border-radius: 14px;
-      padding: 20px;
-      box-shadow: 0 22px 60px rgba(15, 23, 42, 0.28);
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 24px 65px rgba(15, 23, 42, 0.32);
       display: flex;
       flex-direction: column;
-      gap: 13px;
+      gap: 16px;
     }
 
     .modal-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 1px solid var(--border-line); }
     .modal-head h2 { font-size: 1.15rem; font-weight: 800; }
 
-    .field-group { display: flex; flex-direction: column; gap: 4px; }
+    .settings-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 13px 15px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border-line);
+    }
+
+    .section-label { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #0a1e3c; }
+    .field-group { display: flex; flex-direction: column; gap: 5px; }
     .field-group label { font-size: 0.84rem; font-weight: 700; color: var(--text-body); }
     .field-hint { font-size: 0.75rem; color: var(--text-muted); }
     .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 
     .input-ctrl {
       width: 100%;
-      padding: 8px 10px;
+      padding: 8px 11px;
       border-radius: 8px;
       border: 1px solid var(--border-strong);
-      background: var(--bg-page);
+      background: #ffffff;
       color: var(--text-main);
       font-size: 0.88rem;
       font-family: inherit;
     }
 
-    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
-    .btn {
-      padding: 8px 12px;
+    .map-search-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .map-container {
+      width: 100%;
+      height: 210px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #e2e8f0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+      z-index: 1;
+    }
+
+    .address-preview-box {
+      padding: 8px 11px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border-line);
+      font-size: 0.84rem;
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .tag-add-row { display: flex; gap: 8px; }
+    .chips-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    .chip-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .chip-del {
+      background: none;
+      border: none;
+      color: #dc2626;
+      font-weight: 900;
+      font-size: 0.95rem;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0 2px;
+    }
+
+    .notes-list-wrap { display: flex; flex-direction: column; gap: 6px; }
+
+    .note-row-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 11px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .pill-group-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .pill-bar { display: flex; flex-wrap: wrap; gap: 5px; }
+
+    .seg-btn {
+      padding: 6px 10px;
       border-radius: 8px;
       border: 1px solid var(--border-strong);
-      background: var(--bg-subtle);
+      background: #ffffff;
+      color: var(--text-body);
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .seg-btn:hover { background: var(--bg-subtle); }
+    .seg-btn.active { background: #0a1e3c; color: #ffffff; border-color: #0a1e3c; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      padding: 8px 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
       color: var(--text-main);
       font-size: 0.84rem;
       font-weight: 700;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    .btn:hover { filter: brightness(0.96); }
+    .btn:hover { background: var(--bg-subtle); }
     .btn-primary { background: #0f294a; color: #ffffff; border-color: #0f294a; }
+    .btn-primary:hover { background: #163b69; }
     .btn-amber { background: var(--amber-bg); color: var(--amber-text); border-color: var(--amber-border); }
     .btn-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
     .modal-msg { font-size: 0.82rem; font-weight: 600; color: #0284c7; min-height: 18px; }
@@ -954,15 +1103,25 @@
       html, body { overflow: auto; }
       .app-shell { height: auto; min-height: 100vh; }
       .top-header { grid-template-columns: 1fr; text-align: left; }
-      .weather-center-box { justify-self: stretch; grid-template-columns: auto 1fr; }
-      .w-right-col { grid-column: 1 / 3; border-left: none; padding-left: 0; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 6px; margin-top: 4px; }
+      .weather-center-box { width: 100%; justify-self: stretch; grid-template-columns: 42px 1.24fr 1fr; height: auto; }
       .header-clock { justify-self: start; text-align: left; }
-      .main-columns, .field-row, .field-row-3 { grid-template-columns: 1fr; }
+      .main-columns, .field-row, .pill-group-grid { grid-template-columns: 1fr; }
       .column-today { border-right: none; border-bottom: 1px solid var(--border-line); }
     }
   </style>
 </head>
 <body>
+  <!-- RIBBON NOTIFIKASI DENGAN PROGRESS BAR TIMER -->
+  <div class="ribbon-toast" id="ribbonToast" role="status" aria-live="polite">
+    <div class="ribbon-body">
+      <span id="ribbonIcon"></span>
+      <span id="ribbonText"></span>
+    </div>
+    <div class="ribbon-progress-track">
+      <div class="ribbon-progress-fill" id="ribbonProgressFill"></div>
+    </div>
+  </div>
+
   <div class="app-shell">
     <!-- HEADER BIRU TUA -->
     <header class="top-header">
@@ -971,17 +1130,17 @@
         <p class="board-subtitle" id="boardSubtitle">Agenda Keluarga &amp; Informasi Lalu Lintas</p>
       </div>
 
-      <!-- CUACA -->
+      <!-- CUACA (UKURAN TETAP / FIXED) -->
       <div class="weather-center-box tabular" id="weatherBox">
-        <div class="w-emoji-cell" id="weatherEmoji">⛅</div>
+        <div class="w-emoji-cell" id="weatherIconCell"></div>
 
         <div class="w-left-col">
-          <div class="w-cond-line" id="weatherCond">Memuat cuaca...</div>
+          <div class="w-cond-line" id="weatherCond">Belum ada data cuaca</div>
           <div class="w-temp-line">
             <span class="w-temp-main" id="weatherTemp">--°C</span>
             <span class="w-temp-feels" id="weatherFeels"></span>
           </div>
-          <div class="w-pred-line" id="weatherPred">Memuat prakiraan cuaca hari ini...</div>
+          <div class="w-pred-line" id="weatherPred">Menunggu data cuaca...</div>
         </div>
 
         <div class="w-right-col">
@@ -1034,9 +1193,12 @@
     <main class="main-columns">
       <!-- KOLOM KIRI: HARI INI -->
       <section class="column-pane column-today">
-        <div class="col-header">
+        <div class="col-header" id="todayColHeader">
           <h2 class="col-title">HARI INI</h2>
-          <span class="page-indicator tabular" id="todayPageIndicator">Halaman 1 dari 1</span>
+          <div class="col-header-right">
+            <div class="day-holiday-badges" id="todayHolidayBadges"></div>
+            <span class="page-indicator tabular" id="todayPageIndicator">Halaman 1 dari 1</span>
+          </div>
         </div>
 
         <div class="today-stack">
@@ -1068,7 +1230,7 @@
         </div>
       </section>
 
-      <!-- KOLOM KANAN: JADWAL BERIKUTNYA (LUAS) + 1 KARTU INFORMASI LALU LINTAS -->
+      <!-- KOLOM KANAN: JADWAL BERIKUTNYA + KARTU FIXED INFORMASI LALU LINTAS -->
       <section class="column-pane column-right">
         <div class="right-top-section">
           <div class="col-header">
@@ -1093,31 +1255,41 @@
       </section>
     </main>
 
-    <!-- FOOTER RUNNING TEXT -->
+    <!-- FOOTER RUNNING TEXT + TITIK + SYNC 3 BARIS GAP LEGA -->
     <footer class="bottom-footer">
       <div class="ticker-viewport" id="tickerViewport">
         <div class="ticker-track" id="tickerTrack">
-          <span class="ticker-text" id="tickerText">Memuat catatan papan jadwal...</span>
+          <span class="ticker-text" id="tickerText">Memuat catatan...</span>
         </div>
       </div>
 
       <div class="footer-status online" id="footerStatus">
         <span class="status-dot"></span>
-        <span id="statusText">Online • Sync --.--</span>
+        <div class="sync-stack-3 tabular">
+          <span class="sync-label">Sync Terakhir</span>
+          <span class="sync-date-line" id="statusDateLine">-- -- ----</span>
+          <span class="sync-time-line" id="statusTimeLine">--.--.--</span>
+        </div>
       </div>
 
       <div class="footer-tools">
         <button class="tool-btn" id="btnFullscreen" title="Layar Penuh (F)">⛶</button>
-        <button class="tool-btn" id="btnSettings" title="Pengaturan &amp; Sinkron (S)">⚙ Atur</button>
+        <button class="tool-btn" id="btnSettings" title="Pengaturan (S)">
+          <svg class="inline-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Atur
+        </button>
       </div>
     </footer>
   </div>
 
-  <!-- POPUP NOTIFIKASI OTOMATIS -->
+  <!-- POPUP NOTIFIKASI OTOMATIS (Z-INDEX 120 AGAR TAMPIL DI DEPAN MODAL SETTINGS SAAT TEST) -->
   <div class="alert-popup-backdrop" id="alertPopup" aria-hidden="true">
     <div class="alert-popup-card">
       <div class="popup-badge-row">
-        <span class="popup-alert-tag">🔔 ACARA SEGERA DIMULAI</span>
+        <span class="popup-alert-tag">
+          <svg class="inline-svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          ACARA SEGERA DIMULAI
+        </span>
         <span class="popup-countdown tabular" id="popupCountdown">dalam 5 menit</span>
       </div>
       <div class="popup-title" id="popupTitle">-</div>
@@ -1129,110 +1301,96 @@
   <div class="modal-backdrop" id="settingsModal" aria-hidden="true">
     <div class="modal-card">
       <div class="modal-head">
-        <h2>Pengaturan Papan Jadwal (Tersinkron Antar Perangkat)</h2>
+        <h2>Pengaturan Papan Jadwal</h2>
         <button class="btn" id="btnCloseModal">✕ Tutup</button>
       </div>
 
-      <div class="field-group">
-        <label for="inEndpoint">URL Google Apps Script Web App (Perlu ditempel 1x per perangkat)</label>
-        <input type="url" id="inEndpoint" class="input-ctrl" placeholder="https://script.google.com/macros/s/.../exec" />
-      </div>
-
-      <div class="field-row-3">
+      <div class="settings-section">
+        <div class="section-label">Identitas &amp; Koneksi Server</div>
         <div class="field-group">
-          <label for="inTitle">Judul Papan</label>
-          <input type="text" id="inTitle" class="input-ctrl" />
+          <label for="inEndpoint">URL Google Apps Script Web App</label>
+          <input type="url" id="inEndpoint" class="input-ctrl" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
-        <div class="field-group">
-          <label for="inSubtitle">Subjudul</label>
-          <input type="text" id="inSubtitle" class="input-ctrl" />
-        </div>
-        <div class="field-group">
-          <label for="inFont">Pilihan Font (Sinkron ke Tablet)</label>
-          <select id="inFont" class="input-ctrl">
-            <option value="inter">Inter (Jelas &amp; Modern)</option>
-            <option value="jakarta">Plus Jakarta Sans (Bersih)</option>
-            <option value="ibm">IBM Plex Sans (Gaya Papan Jadwal)</option>
-            <option value="atkinson">Atkinson Hyperlegible (Jarak Jauh)</option>
-            <option value="system">Roboto / System UI (Bawaan Tablet)</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="field-row-3">
-        <div class="field-group">
-          <label for="inCitySearch">Cari Lokasi Rumah (Cuaca)</label>
-          <div style="display:flex; gap:6px;">
-            <input type="text" id="inCitySearch" class="input-ctrl" placeholder="Jakarta" />
-            <button class="btn" type="button" id="btnFindCity">Cari</button>
+        <div class="field-row">
+          <div class="field-group">
+            <label for="inTitle">Judul Papan</label>
+            <input type="text" id="inTitle" class="input-ctrl" />
+          </div>
+          <div class="field-group">
+            <label for="inSubtitle">Subjudul</label>
+            <input type="text" id="inSubtitle" class="input-ctrl" />
           </div>
         </div>
-        <div class="field-group">
-          <label for="inLat">Latitude</label>
-          <input type="number" step="0.0001" id="inLat" class="input-ctrl" />
+      </div>
+
+      <div class="settings-section">
+        <div class="section-label">Lokasi Cuaca (Peta Interaktif)</div>
+        <div class="map-search-row">
+          <input type="text" id="inMapSearch" class="input-ctrl" style="flex:1; min-width:180px;" placeholder="Cari kelurahan, jalan, atau tempat (mis. Kelapa Gading)" />
+          <button class="btn" type="button" id="btnMapSearch">Cari</button>
+          <button class="btn btn-primary" type="button" id="btnUseMyLocation">
+            <svg class="inline-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+            Lokasi Saat Ini
+          </button>
         </div>
-        <div class="field-group">
-          <label for="inLon">Longitude</label>
-          <input type="number" step="0.0001" id="inLon" class="input-ctrl" />
+        <div class="map-container" id="weatherMapBox">Memuat peta...</div>
+        <div class="address-preview-box" id="addressPreviewBox">Alamat terpilih: —</div>
+      </div>
+
+      <div class="settings-section">
+        <div class="section-label">Lalu Lintas Terdampak (Filter Berita)</div>
+        <div class="tag-add-row">
+          <input type="text" id="inAreaTag" class="input-ctrl" placeholder="Ketik nama daerah / stasiun / halte..." />
+          <button class="btn btn-primary" type="button" id="btnAddAreaTag">+ Tambah</button>
+        </div>
+        <div class="chips-wrap" id="areaChipsWrap"></div>
+        <div class="field-group" style="margin-top:4px;">
+          <label>Batas Umur Berita Lalu Lintas</label>
+          <div class="pill-bar" id="trafficHoursBar"></div>
         </div>
       </div>
 
-      <div class="field-row">
-        <div class="field-group">
-          <label for="inTrafficAreas">Lalu Lintas Terdampak</label>
-          <input type="text" id="inTrafficAreas" class="input-ctrl" />
-          <span class="field-hint">Berita disaring menurut nama daerah/stasiun/halte ini.</span>
+      <div class="settings-section">
+        <div class="section-label">Daftar Running Text (Tampil Bergantian)</div>
+        <div class="tag-add-row">
+          <input type="text" id="inNewFooterNote" class="input-ctrl" placeholder="Tulis catatan baru lalu tekan Tambah..." />
+          <button class="btn btn-primary" type="button" id="btnAddFooterNote">+ Tambah</button>
         </div>
-        <div class="field-group">
-          <label for="inTrafficHours">Batas Umur Berita Lalin (Jam)</label>
-          <input type="number" id="inTrafficHours" class="input-ctrl" min="1" max="48" />
+        <div class="notes-list-wrap" id="footerNotesList"></div>
+      </div>
+
+      <div class="settings-section">
+        <div class="section-label">Interval Pembaruan &amp; Rotasi Layar</div>
+        <div class="pill-group-grid">
+          <div class="field-group">
+            <label>Sinkronisasi Data</label>
+            <div class="pill-bar" id="refreshMinBar"></div>
+          </div>
+          <div class="field-group">
+            <label>Ganti Halaman / Kartu</label>
+            <div class="pill-bar" id="pageSecBar"></div>
+          </div>
+          <div class="field-group">
+            <label>Retry Saat Offline</label>
+            <div class="pill-bar" id="retrySecBar"></div>
+          </div>
         </div>
       </div>
 
-      <div class="field-row-3">
-        <div class="field-group">
-          <label for="inRefreshMin">Sinkronisasi (Menit)</label>
-          <input type="number" id="inRefreshMin" class="input-ctrl" min="1" max="120" />
-        </div>
-        <div class="field-group">
-          <label for="inPageSec">Ganti Halaman / Kartu (Detik)</label>
-          <input type="number" id="inPageSec" class="input-ctrl" min="5" max="60" />
-        </div>
-        <div class="field-group">
-          <label for="inRetrySec">Retry Offline (Detik)</label>
-          <input type="number" id="inRetrySec" class="input-ctrl" min="5" max="120" />
-        </div>
-      </div>
-
-      <div class="field-group">
-        <label for="inFooterNote">Teks Running Text Footer</label>
-        <input type="text" id="inFooterNote" class="input-ctrl" />
-      </div>
-
-      <div class="field-group" style="padding:10px; border-radius:8px; background:#fffbeb; border:1px solid #fcd34d;">
-        <label for="inTestTime">🧪 Simulasi Jam Sementara (Lokal Perangkat Ini)</label>
+      <div class="settings-section" style="background:#fffbeb; border-color:#fcd34d;">
+        <div class="section-label">Simulasi Jam &amp; Pengujian</div>
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-          <input type="time" id="inTestTime" class="input-ctrl" style="width:150px;" />
+          <input type="time" id="inTestTime" class="input-ctrl" style="width:140px;" />
           <button class="btn btn-amber" type="button" id="btnApplyTestTime">Terapkan Jam Test</button>
           <button class="btn" type="button" id="btnResetTestTime">Reset ke Jam Nyata</button>
+          <button class="btn btn-amber" type="button" id="btnLoadSample">Muat Sample Data (Test)</button>
+		  <button class="btn btn-amber" type="button" id="btnTestPopupNow">Tes Popup</button>
         </div>
       </div>
 
-      <div class="btn-row">
-        <button class="btn btn-primary" id="btnSaveSync">Simpan ke Cloud &amp; Sinkronkan</button>
-        <button class="btn btn-amber" id="btnLoadSample">Muat Sample Data (Test)</button>
-      </div>
-
-      <hr style="border:none; border-top:1px solid var(--border-line);" />
-
-      <div class="field-group">
-        <label>Backup/Restore Manual (JSON Lokal)</label>
-        <div class="btn-row">
-          <button class="btn" id="btnExportJson">⬇ Export JSON</button>
-          <button class="btn" id="btnImportJson">⬆ Import JSON</button>
-          <button class="btn btn-danger" id="btnClearCache">Hapus Cache</button>
-          <input type="file" id="fileImportInput" accept=".json,application/json" style="display:none;" />
-        </div>
+      <div class="btn-row" style="justify-content:space-between; align-items:center;">
+        <button class="btn btn-danger" type="button" id="btnClearCache">Hapus Cache Lokal</button>
+        <button class="btn btn-primary" type="button" id="btnSaveSync">Simpan ke Cloud &amp; Sinkronkan</button>
       </div>
 
       <div class="modal-msg" id="modalMsg"></div>
@@ -1241,25 +1399,41 @@
 
   <script>
     /* =========================================================================
-       PETA PILIHAN FONT & KONFIGURASI DEFAULT
+       IKON SVG
        ========================================================================= */
-    const FONT_MAP = {
-      inter:    '"Inter", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif',
-      jakarta:  '"Plus Jakarta Sans", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif',
-      ibm:      '"IBM Plex Sans", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif',
-      atkinson: '"Atkinson Hyperlegible", "Roboto", system-ui, -apple-system, "Segoe UI", sans-serif',
-      system:   '"Roboto", system-ui, -apple-system, "Segoe UI", sans-serif'
+    const SVG_PIN = '<svg class="inline-svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+
+    const WEATHER_SVGS = {
+      empty: `<svg viewBox="0 0 64 64" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="5 5"><path d="M20 44h25a11 11 0 0 0 2-21.8A15 15 0 0 0 18.2 19 11 11 0 0 0 20 44z"/><path d="M31 28a3 3 0 1 1 4 2.8c-1.2.6-2 1.4-2 2.7" stroke-dasharray="none"/><circle cx="33" cy="38" r="1" fill="rgba(255,255,255,0.65)" stroke="none"/></svg>`,
+      sun: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="13" fill="#facc15"/><g stroke="#fde047" stroke-width="4" stroke-linecap="round"><line x1="32" y1="6" x2="32" y2="13"/><line x1="32" y1="51" x2="32" y2="58"/><line x1="6" y1="32" x2="13" y2="32"/><line x1="51" y1="32" x2="58" y2="32"/><line x1="13.6" y1="13.6" x2="18.6" y2="18.6"/><line x1="45.4" y1="45.4" x2="50.4" y2="50.4"/><line x1="50.4" y1="13.6" x2="45.4" y2="18.6"/><line x1="18.6" y1="45.4" x2="13.6" y2="50.4"/></g></svg>`,
+      partly: `<svg viewBox="0 0 64 64"><circle cx="24" cy="24" r="10" fill="#facc15"/><g stroke="#fde047" stroke-width="3" stroke-linecap="round"><line x1="24" y1="7" x2="24" y2="11"/><line x1="7" y1="24" x2="11" y2="24"/><line x1="12" y1="12" x2="15" y2="15"/><line x1="36" y1="12" x2="33" y2="15"/></g><path d="M22 48h24a10 10 0 0 0 1.8-19.8A13.5 13.5 0 0 0 21.5 25 9.5 9.5 0 0 0 22 48z" fill="#f1f5f9"/></svg>`,
+      cloud: `<svg viewBox="0 0 64 64"><path d="M18 46h28a11 11 0 0 0 2-21.8A15 15 0 0 0 19.2 21 11 11 0 0 0 18 46z" fill="#cbd5e1"/></svg>`,
+      fog: `<svg viewBox="0 0 64 64"><path d="M18 38h28a10 10 0 0 0 2-19.8A14 14 0 0 0 20 15a10 10 0 0 0-2 23z" fill="#cbd5e1"/><g stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round"><line x1="14" y1="45" x2="50" y2="45"/><line x1="18" y1="52" x2="46" y2="52"/></g></svg>`,
+      drizzle: `<svg viewBox="0 0 64 64"><path d="M18 38h28a10 10 0 0 0 2-19.8A14 14 0 0 0 20 15a10 10 0 0 0-2 23z" fill="#e2e8f0"/><g stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"><line x1="23" y1="44" x2="21" y2="50"/><line x1="33" y1="44" x2="31" y2="50"/><line x1="43" y1="44" x2="41" y2="50"/></g></svg>`,
+      rain: `<svg viewBox="0 0 64 64"><path d="M18 37h28a10 10 0 0 0 2-19.8A14 14 0 0 0 20 14a10 10 0 0 0-2 23z" fill="#cbd5e1"/><g stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"><line x1="22" y1="43" x2="18" y2="53"/><line x1="32" y1="43" x2="28" y2="53"/><line x1="42" y1="43" x2="38" y2="53"/></g></svg>`,
+      storm: `<svg viewBox="0 0 64 64"><path d="M18 36h28a10 10 0 0 0 2-19.8A14 14 0 0 0 20 13a10 10 0 0 0-2 23z" fill="#94a3b8"/><polygon points="34,38 25,49 32,49 28,59 41,45 34,45" fill="#facc15"/></svg>`
     };
+
+    /* =========================================================================
+       KONFIGURASI DEFAULT (footerNotes KOSONG SECARA DEFAULT)
+       ========================================================================= */
+    const EMPTY_TICKER_FALLBACK = ">>> RUNNING TEXT BELUM DIATUR! <<<";
 
     const DEFAULT_CONFIG = {
       boardTitle: "Jadwal CC/05B/NQ",
       boardSubtitle: "Agenda Keluarga & Informasi Lalu Lintas",
-      fontChoice: "inter",
-      footerNote: "Running text belum diatur!",
+      footerNotes: [],
       endpointUrl: "https://script.google.com/macros/s/AKfycbwW1xzmcb9mjAi3JK0CPLn5Hr3yhrzaTomqM9HkFmrZe2VTB49p2a2NevHl1pxecWiw/exec",
-      latitude: -6.2088,
-      longitude: 106.8456,
-      trafficAreas: "Kelapa Gading, Perintis Kemerdekaan, Pulomas, Cempaka Putih, Pramuka, Matraman, Senen, Pasar Senen, Monas, Balaikota, Balai Kota, Harmoni, Thamrin, Sudirman, Bundaran HI, Dukuh Atas, Manggarai, Juanda, Gondangdia, Tanah Abang, Kemayoran, Sunter, Ancol, Wiyoto Wiyono, Pegangsaan, Velodrome",
+      weatherAddress: "Kelapa Gading, Jakarta Utara, DKI Jakarta",
+      latitude: -6.1574,
+      longitude: 106.9069,
+      trafficAreas: [
+        "Kelapa Gading", "Perintis Kemerdekaan", "Pulomas", "Cempaka Putih",
+        "Pramuka", "Matraman", "Senen", "Pasar Senen", "Monas", "Balaikota",
+        "Balai Kota", "Harmoni", "Thamrin", "Sudirman", "Bundaran HI",
+        "Dukuh Atas", "Manggarai", "Juanda", "Gondangdia", "Tanah Abang",
+        "Kemayoran", "Sunter", "Ancol", "Wiyoto Wiyono", "Pegangsaan", "Velodrome"
+      ],
       trafficHours: 12,
       refreshMinutes: 5,
       paginationSeconds: 10,
@@ -1268,9 +1442,9 @@
     };
 
     const STORAGE_KEYS = {
-      CONFIG: "pids_home_config_v9",
-      CACHE: "pids_home_cache_v9",
-      WEATHER_CACHE: "pids_home_weather_v9"
+      CONFIG: "pids_home_config_v11",
+      CACHE: "pids_home_cache_v11",
+      WEATHER_CACHE: "pids_home_weather_v11"
     };
 
     /* =========================================================================
@@ -1293,6 +1467,7 @@
       trafficIdx: 0
     };
 
+    let footerNoteIdx = 0;
     let simTimeOffsetMs = 0;
     const triggeredMilestones = new Set();
     let activePopup = null;
@@ -1300,16 +1475,64 @@
     let fetchTimerId = null;
     let pageTimerId = null;
     let lastRenderKey = "";
-    let lastTickerKey = "";
+    let hasShownInitialSyncRibbon = false;
+    let ribbonTimerId = null;
+
+    let draftAreas = [];
+    let draftNotes = [];
+    let draftCoords = { lat: appConfig.latitude, lon: appConfig.longitude, address: appConfig.weatherAddress };
+    let draftIntervals = { refreshMinutes: 5, paginationSeconds: 10, retrySecondsOnFail: 20, trafficHours: 12 };
+
+    let leafletMap = null;
+    let leafletMarker = null;
 
     /* =========================================================================
-       UTILITAS FONT, WAKTU, & FORMAT
+       NOTIFIKASI RIBBON DENGAN PROGRESS BAR TIMER
        ========================================================================= */
-    function applyFontChoice(choiceKey) {
-      const stack = FONT_MAP[choiceKey] || FONT_MAP.inter;
-      document.documentElement.style.setProperty("--font-sans", stack);
+    function showRibbon(message, type = "info", durationMs = 4200) {
+      const el = document.getElementById("ribbonToast");
+      const iconEl = document.getElementById("ribbonIcon");
+      const txtEl = document.getElementById("ribbonText");
+      const barEl = document.getElementById("ribbonProgressFill");
+
+      el.className = `ribbon-toast is-${type}`;
+      if (type === "success") {
+        iconEl.innerHTML = '<svg class="inline-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+      } else if (type === "warn" || type === "error") {
+        iconEl.innerHTML = '<svg class="inline-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
+      } else {
+        iconEl.innerHTML = '<svg class="inline-svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+      }
+
+      txtEl.textContent = message;
+      barEl.classList.remove("running");
+      barEl.style.setProperty("--ribbon-dur", `${durationMs}ms`);
+      void el.offsetWidth;
+      barEl.classList.add("running");
+      el.classList.add("show");
+
+      if (ribbonTimerId) clearTimeout(ribbonTimerId);
+      ribbonTimerId = setTimeout(() => {
+        el.classList.remove("show");
+        barEl.classList.remove("running");
+      }, durationMs);
     }
 
+    function checkInterFontLoaded() {
+      if (!document.fonts || !document.fonts.ready) return;
+      document.fonts.ready.then(() => {
+        setTimeout(() => {
+          const loaded = document.fonts.check('600 16px "Inter"');
+          if (!loaded) {
+            showRibbon("Font Inter gagal dimuat — menggunakan Roboto", "warn", 4500);
+          }
+        }, 1200);
+      });
+    }
+
+    /* =========================================================================
+       UTILITAS WAKTU & FORMAT
+       ========================================================================= */
     function getNowMs() { return Date.now() + simTimeOffsetMs; }
     function getNowDate() { return new Date(getNowMs()); }
 
@@ -1335,12 +1558,11 @@
     }
 
     function getHourWIB(dateObj = getNowDate()) {
-      const h = new Intl.DateTimeFormat("en-GB", {
+      return Number(new Intl.DateTimeFormat("en-GB", {
         timeZone: appConfig.timezone,
         hour: "2-digit",
         hour12: false
-      }).format(dateObj);
-      return Number(h);
+      }).format(dateObj));
     }
 
     function formatDayFullFromStr(dateStr) {
@@ -1364,6 +1586,31 @@
       }).formatToParts(d);
       const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
       return `${map.hour}.${map.minute}`;
+    }
+
+    function formatSyncDateLineWIB(dateInput) {
+      const d = new Date(dateInput);
+      if (Number.isNaN(d.getTime())) return "-- -- ----";
+      return new Intl.DateTimeFormat("id-ID", {
+        timeZone: appConfig.timezone,
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }).format(d);
+    }
+
+    function formatSyncTimeLineWIB(dateInput) {
+      const d = new Date(dateInput);
+      if (Number.isNaN(d.getTime())) return "--.--.--";
+      const parts = new Intl.DateTimeFormat("en-GB", {
+        timeZone: appConfig.timezone,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      }).formatToParts(d);
+      const map = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      return `${map.hour}.${map.minute}.${map.second}`;
     }
 
     function formatClockColonWIB(dateObj) {
@@ -1398,14 +1645,24 @@
       return m > 0 ? `dalam ${h} jam ${m} mnt` : `dalam ${h} jam`;
     }
 
+    function formatEventTimeLabel(ev) {
+      const startDateStr = getDateStringWIB(0, new Date(ev.startMs));
+      const endDateStr = getDateStringWIB(0, new Date(Math.max(ev.startMs, ev.endMs - 1)));
+      const targetDay = ev.dayDate || startDateStr;
+
+      if (startDateStr === endDateStr) return `${formatTimeDotWIB(ev.startMs)}-${formatTimeDotWIB(ev.endMs)}`;
+      if (targetDay === startDateStr) return `Mulai ${formatTimeDotWIB(ev.startMs)}`;
+      if (targetDay === endDateStr) return `Hingga ${formatTimeDotWIB(ev.endMs)}`;
+      return "Sepanjang hari";
+    }
+
     function formatNewsAge(isoStr, nowMs) {
       if (!isoStr) return "Terbaru";
       const ts = new Date(isoStr).getTime();
       if (Number.isNaN(ts)) return "Terbaru";
       const diffMin = Math.max(1, Math.round((nowMs - ts) / 60000));
       if (diffMin < 60) return `${diffMin} mnt lalu`;
-      const diffHr = Math.floor(diffMin / 60);
-      return `${diffHr} jam lalu`;
+      return `${Math.floor(diffMin / 60)} jam lalu`;
     }
 
     function escapeHtml(str) {
@@ -1423,14 +1680,27 @@
     function loadConfig() {
       try {
         const raw = localStorage.getItem(STORAGE_KEYS.CONFIG);
-        return raw ? { ...DEFAULT_CONFIG, ...JSON.parse(raw) } : { ...DEFAULT_CONFIG };
+        if (!raw) return { ...DEFAULT_CONFIG };
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.trafficAreas === "string") {
+          parsed.trafficAreas = parsed.trafficAreas.split(",").map(s => s.trim()).filter(Boolean);
+        }
+        if (typeof parsed.footerNote === "string" && !Array.isArray(parsed.footerNotes)) {
+          parsed.footerNotes = parsed.footerNote ? [parsed.footerNote] : [];
+        }
+        // Bersihkan bila sebelumnya sempat tersimpan teks bawaan fallback
+        if (Array.isArray(parsed.footerNotes)) {
+          parsed.footerNotes = parsed.footerNotes.filter(
+            t => t && t !== ">>> RUNNING TEXT BELUM DIATUR! <<<" && t !== "Running text belum diatur!"
+          );
+        }
+        return { ...DEFAULT_CONFIG, ...parsed };
       } catch { return { ...DEFAULT_CONFIG }; }
     }
 
     function saveConfigLocal(cfg) {
       appConfig = { ...DEFAULT_CONFIG, ...cfg };
       localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(appConfig));
-      applyFontChoice(appConfig.fontChoice);
     }
 
     function saveCache(payload) {
@@ -1460,17 +1730,16 @@
        ========================================================================= */
     function mapWmoWeather(code) {
       const c = Number(code);
-      if (c === 0) return { icon: "☀️", text: "Cerah" };
-      if (c === 1) return { icon: "🌤️", text: "Cerah Berawan" };
-      if (c === 2) return { icon: "⛅", text: "Berawan" };
-      if (c === 3) return { icon: "☁️", text: "Mendung" };
-      if (c === 45 || c === 48) return { icon: "🌫️", text: "Berkabut" };
-      if (c >= 51 && c <= 57) return { icon: "🌦️", text: "Hujan Gerimis" };
-      if (c >= 61 && c <= 65) return { icon: "🌧️", text: "Hujan" };
-      if (c >= 66 && c <= 67) return { icon: "🌧️", text: "Hujan Dingin" };
-      if (c >= 80 && c <= 82) return { icon: "⛈️", text: "Hujan Deras" };
-      if (c >= 95) return { icon: "⛈️", text: "Badai Petir" };
-      return { icon: "⛅", text: "Berawan" };
+      if (c === 0) return { iconKey: "sun", text: "Cerah" };
+      if (c === 1) return { iconKey: "partly", text: "Cerah Berawan" };
+      if (c === 2) return { iconKey: "partly", text: "Berawan" };
+      if (c === 3) return { iconKey: "cloud", text: "Mendung" };
+      if (c === 45 || c === 48) return { iconKey: "fog", text: "Berkabut" };
+      if (c >= 51 && c <= 57) return { iconKey: "drizzle", text: "Hujan Gerimis" };
+      if (c >= 61 && c <= 67) return { iconKey: "rain", text: "Hujan" };
+      if (c >= 80 && c <= 82) return { iconKey: "rain", text: "Hujan Deras" };
+      if (c >= 95) return { iconKey: "storm", text: "Badai Petir" };
+      return { iconKey: "partly", text: "Berawan" };
     }
 
     function buildHourlyPredictionSentence(hourlyData, dailyCode) {
@@ -1496,16 +1765,16 @@
 
         if (code >= 95) {
           priority = 4;
-          label = `Badai petir sekitar pukul ${hhStr}`;
+          label = `Badai petir sekitar ${hhStr}`;
         } else if (code === 65 || code === 81 || code === 82 || prec >= 4) {
           priority = 3;
-          label = `Hujan deras sekitar pukul ${hhStr}`;
+          label = `Hujan deras sekitar ${hhStr}`;
         } else if ((code >= 61 && code <= 64) || code === 80 || prec >= 1) {
           priority = 2;
-          label = `Hujan sekitar pukul ${hhStr}`;
+          label = `Hujan sekitar ${hhStr}`;
         } else if ((code >= 51 && code <= 57) || prob >= 45) {
           priority = 1;
-          label = `Gerimis sekitar pukul ${hhStr}`;
+          label = `Gerimis sekitar ${hhStr}`;
         }
 
         if (priority > 0 && (!bestPick || priority > bestPick.priority)) {
@@ -1518,9 +1787,9 @@
 
       const dCode = Number(dailyCode ?? 0);
       if (dCode === 0) return "Cerah sepanjang hari";
-      if (dCode === 1 || dCode === 2) return "Cerah berawan sepanjang hari";
+      if (dCode === 1 || dCode === 2) return "Cerah berawan seharian";
       if (dCode === 3) return "Mendung sepanjang hari";
-      return "Relatif kering sepanjang hari";
+      return "Relatif kering seharian";
     }
 
     function getUvCategory(uv) {
@@ -1582,7 +1851,7 @@
         };
 
         weatherState = {
-          emoji: wmoNow.icon,
+          iconKey: wmoNow.iconKey,
           condText: wmoNow.text,
           tempText: `${curTemp}°C`,
           feelsText: `Terasa seperti ${feelsTemp}°C`,
@@ -1602,9 +1871,22 @@
     }
 
     function renderWeatherWidget() {
-      if (!weatherState) return;
-      document.getElementById("weatherEmoji").textContent = weatherState.emoji || "⛅";
-      document.getElementById("weatherCond").textContent = weatherState.condText || "Berawan";
+      const iconCell = document.getElementById("weatherIconCell");
+      if (!weatherState) {
+        iconCell.innerHTML = WEATHER_SVGS.empty;
+        document.getElementById("weatherCond").textContent = "Belum ada data cuaca";
+        document.getElementById("weatherTemp").textContent = "--°C";
+        document.getElementById("weatherFeels").textContent = "";
+        document.getElementById("weatherPred").textContent = "Menunggu data cuaca...";
+        document.getElementById("sunriseVal").textContent = "--.--";
+        document.getElementById("sunsetVal").textContent = "--.--";
+        document.getElementById("uvVal").textContent = "UV --";
+        document.getElementById("aqiVal").textContent = "AQI --";
+        return;
+      }
+
+      iconCell.innerHTML = WEATHER_SVGS[weatherState.iconKey] || WEATHER_SVGS.partly;
+      document.getElementById("weatherCond").textContent = weatherState.condText || "Belum ada data cuaca";
       document.getElementById("weatherTemp").textContent = weatherState.tempText || "--°C";
       document.getElementById("weatherFeels").textContent = weatherState.feelsText || "";
       document.getElementById("weatherPred").textContent = weatherState.predText || "";
@@ -1615,7 +1897,7 @@
     }
 
     /* =========================================================================
-       SAMPLE DATA (TERMASUK CONTOH REKAP ISI BERITA)
+       SAMPLE DATA (HANYA MANUAL TEST)
        ========================================================================= */
     function generateSamplePayload() {
       const baseMinMs = Math.floor(getNowMs() / 60000) * 60000;
@@ -1624,49 +1906,39 @@
       const d1 = getDateStringWIB(1);
       const d2 = getDateStringWIB(2);
       const d3 = getDateStringWIB(3);
-
       const relISO = (offsetMin) => new Date(baseMinMs + offsetMin * min).toISOString();
 
       return {
         generatedAt: new Date(getNowMs()).toISOString(),
         trafficNews: [
           {
-            title: "Transjakarta sesuaikan rute lintas Perintis Kemerdekaan-Senen-Balaikota hari ini",
-            summary: "Bus koridor arah Harmoni/Balaikota dialihkan sementara melalui Jl. Gunung Sahari akibat pekerjaan utilitas di simpang Senen hingga pukul 17.00 WIB.",
+            title: "Transjakarta alihkan rute lintas Perintis Kemerdekaan-Senen-Balaikota hari ini",
+            summary: "Bus arah Harmoni/Balaikota dialihkan melalui Jl. Gunung Sahari imbas pekerjaan utilitas di simpang Senen hingga pukul 17.00 WIB.",
             source: "Info Transjakarta",
-            isTransit: true,
+            sentiment: "negative",
             publishedAt: relISO(-18)
           },
           {
-            title: "Antrean KRL Commuter Line lintas Pasar Senen-Kemayoran membaik bertahap",
-            summary: "Perjalanan kereta arah Kampung Bandan dan Rajawali sempat melambat 10 menit karena perbaikan persinyalan di petak Kemayoran, kini mulai terurai.",
-            source: "KAI Commuter",
-            isTransit: true,
+            title: "Tarif khusus Rp 1 layanan Transjakarta, MRT, dan LRT berlaku pada hari libur",
+            summary: "Pemprov DKI memberlakukan tarif promo Rp 1 untuk seluruh perjalanan transportasi umum hingga pukul 23.59 WIB.",
+            source: "BeritaJakarta",
+            sentiment: "positive",
             publishedAt: relISO(-34)
-          },
-          {
-            title: "Lalu lintas Jl. Perintis Kemerdekaan arah Cempaka Putih padat merayap",
-            summary: "Kepadatan terjadi mulai turunan layang Pulomas hingga simpang Coca-Cola akibat penyempitan lajur proyek galian dan tingginya volume kendaraan pagi.",
-            source: "BeritaJakarta",
-            isTransit: false,
-            publishedAt: relISO(-55)
-          },
-          {
-            title: "Arus Tol Dalam Kota Wiyoto Wiyono arah Kemayoran-Ancol terpantau lancar",
-            summary: "Hanya terdapat perlambatan ringan sekitar 500 meter menjelang gerbang keluar Sunter-Kemayoran; arah sebaliknya menuju Tanjung Priok lancar.",
-            source: "Antara News",
-            isTransit: false,
-            publishedAt: relISO(-90)
-          },
-          {
-            title: "Layanan MRT Dukuh Atas-HI dan LRT Pegangsaan Dua beroperasi normal",
-            summary: "Tidak ada pengalihan maupun keterlambatan jadwal di seluruh stasiun lintas pusat dan Kelapa Gading sejak pukul 05.00 WIB.",
-            source: "BeritaJakarta",
-            isTransit: true,
-            publishedAt: relISO(-130)
           }
         ],
         events: [
+          {
+            id: "s-hol-0",
+            title: "Hari Raya Natal (Contoh)",
+            dayDate: d0,
+            start: `${d0}T00:00:00+07:00`,
+            end: `${d0}T23:59:59+07:00`,
+            allDay: true,
+            isHoliday: true,
+            location: "",
+            eventColor: "#dc2626",
+            reminders: []
+          },
           {
             id: "s-ad-1",
             title: "Batas Bayar Tagihan Listrik & Internet",
@@ -1676,77 +1948,64 @@
             allDay: true,
             isHoliday: false,
             location: "Aplikasi PLN / Pembayaran Online",
-            eventColor: "#e67c73"
-          },
-          {
-            id: "s-t-1",
-            title: "Rapat Sinkronisasi Proyek",
-            dayDate: d0,
-            start: relISO(-15),
-            end: relISO(35),
-            allDay: false,
-            location: "Google Meet / Ruang Kerja",
-            eventColor: "#039be5"
+            eventColor: "#e67c73",
+            reminders: []
           },
           {
             id: "s-t-2",
             title: "Kelas Praktikum & Bimbingan",
             dayDate: d0,
-            start: relISO(22),
+            start: relISO(10),
             end: relISO(90),
             allDay: false,
             location: "Gedung Teknik Lt. 2",
-            eventColor: "#33b679"
+            eventColor: "#33b679",
+            reminders: [10, 5, 3, 1]
           },
           {
-            id: "s-t-3",
-            title: "Belanja Kebutuhan Dapur",
-            dayDate: d0,
-            start: relISO(130),
-            end: relISO(190),
-            allDay: false,
-            location: "",
-            eventColor: "#e67c73"
+            id: "s-d1-ad",
+            title: "Cuti Bersama Keluarga",
+            dayDate: d1,
+            start: `${d1}T00:00:00+07:00`,
+            end: `${d1}T23:59:59+07:00`,
+            allDay: true,
+            isHoliday: false,
+            location: "Rumah",
+            eventColor: "#039be5",
+            reminders: []
           },
           {
-            id: "s-t-4",
-            title: "Makan Malam Keluarga",
-            dayDate: d0,
-            start: relISO(360),
-            end: relISO(420),
-            allDay: false,
-            location: "Ruang Makan",
-            eventColor: "#f6bf26"
-          },
-          {
-            id: "s-d1-1",
-            title: "Antar Sekolah & Berangkat Kantor",
+            id: "s-d1-multi",
+            title: "Liburan Keluarga ke Bandung",
             dayDate: d1,
             start: `${d1}T06:45:00+07:00`,
-            end: `${d1}T08:00:00+07:00`,
+            end: `${d3}T17:00:00+07:00`,
             allDay: false,
-            location: "Sudirman Office Tower",
-            eventColor: "#039be5"
+            location: "Bandung",
+            eventColor: "#f6bf26",
+            reminders: []
           },
           {
-            id: "s-d2-1",
-            title: "Pertemuan Warga RT",
+            id: "s-d2-multi",
+            title: "Liburan Keluarga ke Bandung",
             dayDate: d2,
-            start: `${d2}T19:30:00+07:00`,
-            end: `${d2}T21:00:00+07:00`,
+            start: `${d1}T06:45:00+07:00`,
+            end: `${d3}T17:00:00+07:00`,
             allDay: false,
-            location: "Balai Warga",
-            eventColor: "#039be5"
+            location: "Bandung",
+            eventColor: "#f6bf26",
+            reminders: []
           },
           {
-            id: "s-d3-1",
-            title: "Makan Siang Keluarga Besar",
+            id: "s-d3-multi",
+            title: "Liburan Keluarga ke Bandung",
             dayDate: d3,
-            start: `${d3}T12:00:00+07:00`,
-            end: `${d3}T15:00:00+07:00`,
+            start: `${d1}T06:45:00+07:00`,
+            end: `${d3}T17:00:00+07:00`,
             allDay: false,
-            location: "Rumah Nenek",
-            eventColor: "#f6bf26"
+            location: "Bandung",
+            eventColor: "#f6bf26",
+            reminders: []
           }
         ]
       };
@@ -1768,7 +2027,10 @@
           allDay: Boolean(ev.allDay),
           isHoliday: Boolean(ev.isHoliday),
           location: ev.location ? String(ev.location) : "",
-          eventColor: ev.eventColor || ev.calendarColor || "#0284c7"
+          eventColor: ev.eventColor || ev.calendarColor || "#0284c7",
+          reminders: Array.isArray(ev.reminders)
+            ? ev.reminders.map(Number).filter(n => !Number.isNaN(n) && n > 0)
+            : []
         }));
     }
 
@@ -1776,13 +2038,19 @@
       if (!Array.isArray(rawNews)) return [];
       return rawNews
         .filter(n => n && n.title)
-        .map(n => ({
-          title: String(n.title),
-          summary: n.summary ? String(n.summary) : "",
-          source: n.source ? String(n.source) : "Berita",
-          isTransit: Boolean(n.isTransit || n.isTj),
-          publishedAt: n.publishedAt || ""
-        }));
+        .map(n => {
+          let sentiment = n.sentiment;
+          if (!sentiment) {
+            sentiment = n.isTransit || n.isTj ? "negative" : "neutral";
+          }
+          return {
+            title: String(n.title),
+            summary: n.summary ? String(n.summary) : "",
+            source: n.source ? String(n.source) : "Berita",
+            sentiment,
+            publishedAt: n.publishedAt || ""
+          };
+        });
     }
 
     function applySharedSettingsFromCloud(shared) {
@@ -1792,15 +2060,26 @@
                          Number(shared.longitude) !== Number(appConfig.longitude);
       const pageSecChanged = Number(shared.paginationSeconds) !== Number(appConfig.paginationSeconds);
 
+      const sharedAreas = Array.isArray(shared.trafficAreas)
+        ? shared.trafficAreas
+        : (typeof shared.trafficAreas === "string"
+            ? shared.trafficAreas.split(",").map(s => s.trim()).filter(Boolean)
+            : appConfig.trafficAreas);
+
+      // Pastikan array kosong dari Cloud tetap diterima (tidak ditimpa nilai lama)
+      const sharedNotes = Array.isArray(shared.footerNotes)
+        ? shared.footerNotes.filter(t => t && t !== EMPTY_TICKER_FALLBACK)
+        : (shared.footerNote && shared.footerNote !== EMPTY_TICKER_FALLBACK ? [String(shared.footerNote)] : appConfig.footerNotes);
+
       const merged = {
         ...appConfig,
         boardTitle: shared.boardTitle || appConfig.boardTitle,
         boardSubtitle: shared.boardSubtitle !== undefined ? shared.boardSubtitle : appConfig.boardSubtitle,
-        fontChoice: shared.fontChoice || appConfig.fontChoice,
-        footerNote: shared.footerNote !== undefined ? shared.footerNote : appConfig.footerNote,
+        footerNotes: sharedNotes,
+        weatherAddress: shared.weatherAddress !== undefined ? shared.weatherAddress : appConfig.weatherAddress,
         latitude: shared.latitude != null ? Number(shared.latitude) : appConfig.latitude,
         longitude: shared.longitude != null ? Number(shared.longitude) : appConfig.longitude,
-        trafficAreas: shared.trafficAreas !== undefined ? shared.trafficAreas : appConfig.trafficAreas,
+        trafficAreas: sharedAreas,
         trafficHours: shared.trafficHours != null ? Number(shared.trafficHours) : appConfig.trafficHours,
         refreshMinutes: shared.refreshMinutes != null ? Number(shared.refreshMinutes) : appConfig.refreshMinutes,
         paginationSeconds: shared.paginationSeconds != null ? Number(shared.paginationSeconds) : appConfig.paginationSeconds,
@@ -1811,7 +2090,8 @@
       const nextStr = JSON.stringify(merged);
       if (prevStr !== nextStr) {
         saveConfigLocal(merged);
-        lastTickerKey = "";
+        footerNoteIdx = 0;
+        startNextFooterTicker(true);
         if (latChanged) fetchWeatherAndAir();
         if (pageSecChanged) restartPaginationTimer();
       }
@@ -1823,7 +2103,6 @@
 
       const { endpointUrl, timezone, ...shareable } = cfgToSave;
       try {
-        // Pakai text/plain agar tidak memicu CORS preflight di Google Apps Script Web App
         const res = await fetch(url, {
           method: "POST",
           redirect: "follow",
@@ -1845,14 +2124,15 @@
 
       try {
         const sep = url.includes("?") ? "&" : "?";
+        const areasStr = Array.isArray(appConfig.trafficAreas) ? appConfig.trafficAreas.join(",") : "";
         const qs = new URLSearchParams({
-          trafficAreas: appConfig.trafficAreas || "",
-          trafficHours: String(appConfig.trafficHours || 24),
+          trafficAreas: areasStr,
+          trafficHours: String(appConfig.trafficHours || 12),
           _t: String(Date.now())
         }).toString();
 
         const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 20000);
+        const timeoutId = setTimeout(() => controller.abort(), 22000);
 
         const res = await fetch(`${url}${sep}${qs}`, {
           method: "GET",
@@ -1866,7 +2146,6 @@
         const data = await res.json();
         if (!data || !Array.isArray(data.events)) throw new Error("JSON tidak valid");
 
-        // Terapkan setting bersama dari Cloud Apps Script (sinkron antar PC & tablet!)
         if (data.sharedSettings) {
           applySharedSettingsFromCloud(data.sharedSettings);
         }
@@ -1879,6 +2158,12 @@
 
         saveCache(payload);
         applyPayload(payload, true);
+
+        if (!hasShownInitialSyncRibbon) {
+          hasShownInitialSyncRibbon = true;
+          showRibbon("Jadwal & informasi berhasil disinkronkan", "success", 3800);
+        }
+
         scheduleNextFetch(appConfig.refreshMinutes * 60 * 1000);
         return true;
       } catch (err) {
@@ -1886,9 +2171,11 @@
         const cached = loadCache();
         if (cached && Array.isArray(cached.events)) {
           applyPayload(cached, false);
+          showRibbon("Gagal sinkronisasi server — menampilkan cache lokal", "error", 4800);
         } else {
           scheduleState.isOnline = false;
           renderStatusOnly();
+          showRibbon("Gagal terhubung ke server jadwal", "error", 4800);
         }
         scheduleNextFetch(appConfig.retrySecondsOnFail * 1000);
         return false;
@@ -1915,10 +2202,11 @@
     }
 
     /* =========================================================================
-       PENGOLAHAN HARI INI & JADWAL BERIKUTNYA
+       PENGOLAHAN HARI INI (PISAH HARI LIBUR KE HEADER) & JADWAL BERIKUTNYA
        ========================================================================= */
     function getTodayData(todayStr, nowMs) {
-      const allDay = [];
+      const holidays = [];
+      const allDayNormal = [];
       const timed = [];
 
       for (const ev of scheduleState.events) {
@@ -1926,7 +2214,8 @@
         if (evDate !== todayStr) continue;
 
         if (ev.allDay) {
-          allDay.push(ev);
+          if (ev.isHoliday) holidays.push(ev);
+          else allDayNormal.push(ev);
           continue;
         }
 
@@ -1937,11 +2226,11 @@
         if (nowMs >= endMs) continue;
 
         const state = (nowMs >= startMs && nowMs < endMs) ? "ongoing" : "upcoming";
-        timed.push({ ...ev, startMs, endMs, state });
+        timed.push({ ...ev, dayDate: todayStr, startMs, endMs, state });
       }
 
       timed.sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs);
-      return { allDay, timed };
+      return { holidays, allDayNormal, timed };
     }
 
     function getUpcomingDayGroups(todayStr) {
@@ -1962,7 +2251,7 @@
           const startMs = new Date(ev.start).getTime();
           const endMs = new Date(ev.end).getTime();
           if (!Number.isNaN(startMs) && !Number.isNaN(endMs)) {
-            g.timed.push({ ...ev, startMs, endMs, state: "upcoming" });
+            g.timed.push({ ...ev, dayDate: evDate, startMs, endMs, state: "upcoming" });
           }
         }
       }
@@ -1976,62 +2265,26 @@
     }
 
     /* =========================================================================
-       EVENT TERDEKAT & POPUP OTOMATIS
+       EVENT TERDEKAT & POPUP OTOMATIS (JENDELA PENCARIAN 2 MENIT AGAR AKURAT)
        ========================================================================= */
-    function renderNearestBox(todayTimed, nowMs) {
-      const wrapper = document.getElementById("nearestWrapper");
-      const box = document.getElementById("nearestBox");
-      const oneHourMs = 60 * 60 * 1000;
-      const thirtyMinMs = 30 * 60 * 1000;
-
-      const nextEvent = todayTimed.find(e => {
-        if (e.state !== "upcoming") return false;
-        const diff = e.startMs - nowMs;
-        return diff > 0 && diff <= oneHourMs;
-      });
-
-      if (!nextEvent) {
-        wrapper.classList.remove("visible");
-        box.classList.remove("is-urgent");
-        return;
-      }
-
-      const diffMs = nextEvent.startMs - nowMs;
-      const isUrgent30 = diffMs <= thirtyMinMs;
-
-      box.classList.toggle("is-urgent", isUrgent30);
-      box.style.setProperty("--nearest-color", isUrgent30 ? "#dc2626" : (nextEvent.eventColor || "#1d4ed8"));
-
-      document.getElementById("nearestTime").textContent =
-        `${formatTimeDotWIB(nextEvent.startMs)}-${formatTimeDotWIB(nextEvent.endMs)}`;
-      document.getElementById("nearestTitle").textContent = nextEvent.title;
-      document.getElementById("nearestCountdown").textContent = formatReminder(diffMs);
-
-      const locEl = document.getElementById("nearestLocation");
-      if (nextEvent.location) {
-        locEl.textContent = `📍 ${nextEvent.location}`;
-        locEl.style.display = "block";
-      } else {
-        locEl.textContent = "";
-        locEl.style.display = "none";
-      }
-
-      wrapper.classList.add("visible");
-    }
-
+    
     function checkAndRenderAlertPopup(todayTimed, nowMs) {
       const popupEl = document.getElementById("alertPopup");
       const realNow = Date.now();
-      const milestones = [5, 3, 1];
 
       for (const ev of todayTimed) {
         if (ev.state !== "upcoming") continue;
+        const reminders = Array.isArray(ev.reminders) ? [...ev.reminders].sort((a, b) => a - b) : [];
+        if (!reminders.length) continue;
+
         const diffMs = ev.startMs - nowMs;
         if (diffMs <= 0) continue;
 
-        for (const m of milestones) {
+        for (const m of reminders) {
+          if (!(m > 0)) continue;
           const upperMs = m * 60 * 1000;
-          const lowerMs = upperMs - 30 * 1000;
+          const windowMs = Math.min(120 * 1000, upperMs);
+          const lowerMs = Math.max(0, upperMs - windowMs);
           const key = `${ev.id}_${m}`;
 
           if (diffMs <= upperMs && diffMs > lowerMs && !triggeredMilestones.has(key)) {
@@ -2040,11 +2293,12 @@
               eventId: ev.id,
               startMs: ev.startMs,
               endMs: ev.endMs,
+              dayDate: ev.dayDate,
               title: ev.title,
               location: ev.location,
-              milestoneMin: m,
               expiresAtRealMs: realNow + 30 * 1000
             };
+            break;
           }
         }
       }
@@ -2057,11 +2311,11 @@
           return;
         }
 
-        document.getElementById("popupCountdown").textContent = `dalam ${activePopup.milestoneMin} menit`;
+        document.getElementById("popupCountdown").textContent = formatReminder(diffToStart);
         document.getElementById("popupTitle").textContent = activePopup.title;
-        document.getElementById("popupMeta").textContent =
-          `🕒 ${formatTimeDotWIB(activePopup.startMs)}-${formatTimeDotWIB(activePopup.endMs)}` +
-          (activePopup.location ? `   •   📍 ${activePopup.location}` : "");
+        document.getElementById("popupMeta").innerHTML =
+          `${escapeHtml(formatEventTimeLabel(activePopup))}` +
+          (activePopup.location ? ` &nbsp;•&nbsp; ${SVG_PIN} ${escapeHtml(activePopup.location)}` : "");
         popupEl.classList.add("open");
       } else {
         popupEl.classList.remove("open");
@@ -2069,10 +2323,26 @@
     }
 
     /* =========================================================================
-       PEMBENTUK BARIS & KARTU TUNGGAL BERITA DENGAN REKAP ISI
+       PEMBENTUK BARIS & KARTU BERITA FIXED (SENTIMEN ORANYE / HIJAU / BIRU)
        ========================================================================= */
+    function renderTodayHeaderHolidays(holidays) {
+      const header = document.getElementById("todayColHeader");
+      const wrap = document.getElementById("todayHolidayBadges");
+
+      if (!holidays.length) {
+        header.classList.remove("is-holiday-day");
+        wrap.innerHTML = "";
+        return;
+      }
+
+      header.classList.add("is-holiday-day");
+      wrap.innerHTML = holidays.map(h =>
+        `<span class="day-holiday-pill">${escapeHtml(h.title)}</span>`
+      ).join("");
+    }
+
     function buildEventRowHtml(ev, isToday, nowMs) {
-      const timeRange = `${formatTimeDotWIB(ev.startMs)}-${formatTimeDotWIB(ev.endMs)}`;
+      const timeLabel = formatEventTimeLabel(ev);
       const rowCls = ev.state === "ongoing" ? "is-ongoing" : "";
       const evColor = ev.eventColor || "#64748b";
       const threeHoursMs = 3 * 60 * 60 * 1000;
@@ -2089,30 +2359,30 @@
 
       return `
         <article class="agenda-row ${rowCls}" style="--ev-color:${escapeHtml(evColor)};">
-          <div class="row-time tabular">${timeRange}</div>
+          <div class="row-time tabular">${escapeHtml(timeLabel)}</div>
           <div class="row-content">
             <div class="row-title-line">
               <div class="row-title">${escapeHtml(ev.title)}</div>
               ${badgesHtml ? `<div class="row-badges">${badgesHtml}</div>` : ""}
             </div>
-            ${ev.location ? `<div class="row-location">📍 ${escapeHtml(ev.location)}</div>` : ""}
+            ${ev.location ? `<div class="row-location">${SVG_PIN} ${escapeHtml(ev.location)}</div>` : ""}
           </div>
         </article>
       `;
     }
 
     function buildAllDayTopRowHtml(ev) {
-      const evColor = ev.isHoliday ? "#dc2626" : (ev.eventColor || "#64748b");
-      return `
-        <article class="agenda-row is-allday-top" style="--ev-color:${escapeHtml(evColor)};">
-          <div class="row-time" style="color:var(--text-muted); font-size:0.78rem;">Sepanjang hari</div>
-          <div class="row-content">
-            <div class="row-title">${escapeHtml(ev.title)}</div>
-            ${ev.location ? `<div class="row-location">📍 ${escapeHtml(ev.location)}</div>` : ""}
-          </div>
-        </article>
-      `;
-    }
+  const evColor = ev.isHoliday ? "#dc2626" : (ev.eventColor || "#64748b");
+  return `
+    <article class="agenda-row is-allday-top" style="--ev-color:${escapeHtml(evColor)};">
+      <div class="row-time allday-two-line" style="display:block; white-space:normal; line-height:1.15;">Sepanjang<br>hari</div>
+      <div class="row-content">
+        <div class="row-title">${escapeHtml(ev.title)}</div>
+        ${ev.location ? `<div class="row-location">${SVG_PIN} ${escapeHtml(ev.location)}</div>` : ""}
+      </div>
+    </article>
+  `;
+}
 
     function buildDayHeaderHtml(group) {
       const hasHoliday = group.holidays.length > 0;
@@ -2137,10 +2407,13 @@
 
       if (!list.length) {
         indicator.classList.remove("visible");
+        const emptyTrafficMsg = !scheduleState.generatedAt
+          ? "Belum ada data informasi lalu lintas yang dimuat."
+          : "Tidak ada gangguan lalu lintas, penutupan jalan, atau pengalihan rute di area terdampak.";
         container.innerHTML = `
-          <div class="traffic-single-card">
-            <div class="traffic-card-title" style="color:var(--text-muted); font-weight:600;">
-              Tidak ada laporan gangguan lalu lintas atau transportasi umum (Transjakarta, KRL, MRT, LRT) di area Anda.
+          <div class="traffic-single-card is-empty">
+            <div class="traffic-card-title" style="color:var(--text-muted); font-weight:600; text-align:center;">
+              ${escapeHtml(emptyTrafficMsg)}
             </div>
           </div>
         `;
@@ -2158,49 +2431,59 @@
         indicator.classList.remove("visible");
       }
 
-      const cls = item.isTransit ? "traffic-single-card is-transit" : "traffic-single-card";
+      const sent = item.sentiment === "positive"
+        ? "sent-positive"
+        : item.sentiment === "negative"
+          ? "sent-negative"
+          : "sent-neutral";
+      const sentLabel = item.sentiment === "positive"
+        ? "Info Positif"
+        : item.sentiment === "negative"
+          ? "Peringatan"
+          : "Info";
+
       const age = formatNewsAge(item.publishedAt, nowMs);
 
       container.innerHTML = `
-        <article class="${cls} ${animate ? "animate-fade" : ""}">
+        <article class="traffic-single-card ${sent} ${animate ? "animate-fade" : ""}">
           <div class="traffic-card-meta">
+            <span class="traffic-sent-pill">${sentLabel}</span>
             <span class="traffic-age">${escapeHtml(age)}</span>
             <span>•</span>
             <span>${escapeHtml(item.source)}</span>
           </div>
           <div class="traffic-card-title">${escapeHtml(item.title)}</div>
-          ${item.summary ? `<div class="traffic-card-summary">${escapeHtml(item.summary)}</div>` : ""}
+          <div class="traffic-card-summary">${escapeHtml(item.summary || "")}</div>
         </article>
       `;
     }
 
-    function renderTodayAllDaySection(allDayEvents, hourNow) {
-      const sec = document.getElementById("todayAllDaySection");
-      const wrap = document.getElementById("todayAllDayRows");
+    function renderTodayAllDaySection(allDayNormalEvents, hourNow) {
+  const sec = document.getElementById("todayAllDaySection");
+  const wrap = document.getElementById("todayAllDayRows");
 
-      if (!allDayEvents.length) {
-        sec.classList.remove("has-items");
-        wrap.innerHTML = "";
-        return;
-      }
+  if (!allDayNormalEvents.length) {
+    sec.classList.remove("has-items");
+    wrap.innerHTML = "";
+    return;
+  }
 
-      sec.classList.remove("pos-top", "pos-bottom");
-      sec.classList.add(hourNow < 8 ? "pos-top" : "pos-bottom", "has-items");
+  sec.classList.remove("pos-top", "pos-bottom");
+  sec.classList.add(hourNow < 8 ? "pos-top" : "pos-bottom", "has-items");
 
-      wrap.innerHTML = allDayEvents.map(ev => {
-        const cls = ev.isHoliday ? "allday-row is-holiday" : "allday-row";
-        const c = ev.isHoliday ? "#dc2626" : (ev.eventColor || "#64748b");
-        return `
-          <article class="${cls}" style="--ev-color:${escapeHtml(c)};">
-            <div class="allday-tag-col">Sepanjang hari</div>
-            <div class="row-content">
-              <div class="row-title">${escapeHtml(ev.title)}</div>
-              ${ev.location ? `<div class="row-location">📍 ${escapeHtml(ev.location)}</div>` : ""}
-            </div>
-          </article>
-        `;
-      }).join("");
-    }
+  wrap.innerHTML = allDayNormalEvents.map(ev => {
+    const c = ev.eventColor || "#64748b";
+    return `
+      <article class="allday-row" style="--ev-color:${escapeHtml(c)};">
+        <div class="allday-tag-col allday-two-line" style="display:block; white-space:normal; line-height:1.15;">Sepanjang<br>hari</div>
+        <div class="row-content">
+          <div class="row-title">${escapeHtml(ev.title)}</div>
+          ${ev.location ? `<div class="row-location">${SVG_PIN} ${escapeHtml(ev.location)}</div>` : ""}
+        </div>
+      </article>
+    `;
+  }).join("");
+}
 
     /* =========================================================================
        PAGINASI BERBASIS TINGGI RIIL
@@ -2281,38 +2564,55 @@
     }
 
     /* =========================================================================
-       RUNNING TEXT FOOTER & STATUS
+       MULTI RUNNING TEXT (1X SCROLL BERGANTIAN) & SYNC 3 BARIS
        ========================================================================= */
-    function renderTicker() {
-      const note = (appConfig.footerNote || "").trim() || "Jadwal Rumah siap digunakan.";
+    function startNextFooterTicker(resetIndex = false) {
+      const notes = Array.isArray(appConfig.footerNotes) && appConfig.footerNotes.length
+        ? appConfig.footerNotes
+        : [EMPTY_TICKER_FALLBACK];
+
+      if (resetIndex) footerNoteIdx = 0;
+      const safeIdx = footerNoteIdx % notes.length;
+      const currentNote = notes[safeIdx];
+
       const viewport = document.getElementById("tickerViewport");
       const track = document.getElementById("tickerTrack");
       const textEl = document.getElementById("tickerText");
+
+      track.classList.remove("is-scrolling");
+      textEl.textContent = currentNote;
+
       const vpWidth = viewport.clientWidth || 800;
-
-      const tickerKey = `${note}|${vpWidth}|${appConfig.fontChoice}`;
-      if (tickerKey === lastTickerKey) return;
-      lastTickerKey = tickerKey;
-
-      textEl.textContent = note;
       const totalTravelPx = vpWidth + (textEl.offsetWidth || 400);
-      const durationSec = Math.max(14, Math.round(totalTravelPx / 90));
+      const durationSec = Math.max(12, Math.round(totalTravelPx / 95));
       track.style.setProperty("--ticker-duration", `${durationSec}s`);
+
+      void track.offsetWidth;
+      track.classList.add("is-scrolling");
     }
+
+    document.getElementById("tickerTrack").addEventListener("animationend", () => {
+      const notes = Array.isArray(appConfig.footerNotes) && appConfig.footerNotes.length
+        ? appConfig.footerNotes
+        : [EMPTY_TICKER_FALLBACK];
+      footerNoteIdx = (footerNoteIdx + 1) % notes.length;
+      startNextFooterTicker(false);
+    });
 
     function renderStatusOnly() {
       const stEl = document.getElementById("footerStatus");
-      const txtEl = document.getElementById("statusText");
+      const dateEl = document.getElementById("statusDateLine");
+      const timeEl = document.getElementById("statusTimeLine");
       const online = navigator.onLine && scheduleState.isOnline;
 
       stEl.className = `footer-status ${online ? "online" : "offline"}`;
-      const syncTimeStr = scheduleState.generatedAt
-        ? `${formatTimeDotWIB(scheduleState.generatedAt)} WIB`
-        : "--.--";
-
-      txtEl.textContent = online
-        ? `Online • Sync ${syncTimeStr}`
-        : `Offline • Sync ${syncTimeStr}`;
+      if (scheduleState.generatedAt) {
+        dateEl.textContent = formatSyncDateLineWIB(scheduleState.generatedAt);
+        timeEl.textContent = formatSyncTimeLineWIB(scheduleState.generatedAt);
+      } else {
+        dateEl.textContent = "-- -- ----";
+        timeEl.textContent = "--.--.--";
+      }
     }
 
     function renderHeaderClockOnly() {
@@ -2327,7 +2627,48 @@
       document.getElementById("simTag").classList.toggle("visible", simTimeOffsetMs !== 0);
     }
 
-    function rebuildAllViews(forceRepaginate = false) {
+    function renderNearestBox(todayTimed, nowMs) {
+      const wrapper = document.getElementById("nearestWrapper");
+      const box = document.getElementById("nearestBox");
+      const oneHourMs = 60 * 60 * 1000;
+      const thirtyMinMs = 30 * 60 * 1000;
+
+      const nextEvent = todayTimed.find(e => {
+        if (e.state !== "upcoming") return false;
+        const diff = e.startMs - nowMs;
+        return diff > 0 && diff <= oneHourMs;
+      });
+
+      if (!nextEvent) {
+        wrapper.classList.remove("visible");
+        box.classList.remove("is-urgent");
+        return null;
+      }
+
+      const diffMs = nextEvent.startMs - nowMs;
+      const isUrgent30 = diffMs <= thirtyMinMs;
+
+      box.classList.toggle("is-urgent", isUrgent30);
+      box.style.setProperty("--nearest-color", isUrgent30 ? "#dc2626" : (nextEvent.eventColor || "#1d4ed8"));
+
+      document.getElementById("nearestTime").textContent = formatEventTimeLabel(nextEvent);
+      document.getElementById("nearestTitle").textContent = nextEvent.title;
+      document.getElementById("nearestCountdown").textContent = formatReminder(diffMs);
+
+      const locEl = document.getElementById("nearestLocation");
+      if (nextEvent.location) {
+        locEl.innerHTML = `${SVG_PIN} ${escapeHtml(nextEvent.location)}`;
+        locEl.style.display = "block";
+      } else {
+        locEl.innerHTML = "";
+        locEl.style.display = "none";
+      }
+
+      wrapper.classList.add("visible");
+      return nextEvent.id;
+    }
+	
+	function rebuildAllViews(forceRepaginate = false) {
       const nowMs = getNowMs();
       const nowDate = new Date(nowMs);
       const minuteBucket = Math.floor(nowMs / 60000);
@@ -2343,12 +2684,12 @@
         todayStr,
         hourNow < 8 ? "AM" : "PM",
         minuteBucket,
-        appConfig.fontChoice,
         appConfig.boardTitle,
         appConfig.boardSubtitle,
-        appConfig.footerNote,
+        scheduleState.generatedAt || "none",
+        todayData.holidays.map(e => e.id).join(","),
         todayData.timed.map(e => `${e.id}:${e.state}`).join(","),
-        todayData.allDay.map(e => e.id).join(","),
+        todayData.allDayNormal.map(e => e.id).join(","),
         upcomingGroups.map(g => `${g.dateStr}:${g.timed.length}:${g.holidays.length}`).join(","),
         scheduleState.trafficNews.length
       ].join("|");
@@ -2359,14 +2700,19 @@
       renderHeaderClockOnly();
       renderWeatherWidget();
       renderStatusOnly();
-      renderTicker();
 
-      renderNearestBox(todayData.timed, nowMs);
-      renderTodayAllDaySection(todayData.allDay, hourNow);
+      renderTodayHeaderHolidays(todayData.holidays);
+      const nearestId = renderNearestBox(todayData.timed, nowMs);
+      renderTodayAllDaySection(todayData.allDayNormal, hourNow);
       renderTrafficSingleCard(nowMs, false);
 
+      // Saring event terdekat agar tidak tampil ganda di daftar bawah
+      const listTodayTimed = nearestId
+        ? todayData.timed.filter(ev => ev.id !== nearestId)
+        : todayData.timed;
+
       paginationState.todayPages = paginateHtmlListByHeight(
-        todayData.timed.map(ev => buildEventRowHtml(ev, true, nowMs)),
+        listTodayTimed.map(ev => buildEventRowHtml(ev, true, nowMs)),
         document.getElementById("todayViewport"),
         document.getElementById("todayMeasure")
       );
@@ -2380,12 +2726,22 @@
       if (paginationState.todayPageIdx >= paginationState.todayPages.length) paginationState.todayPageIdx = 0;
       if (paginationState.upcomingPageIdx >= paginationState.upcomingPages.length) paginationState.upcomingPageIdx = 0;
 
+      const hasSynced = Boolean(scheduleState.generatedAt);
+      const todayEmptyMsg = hasSynced
+        ? (nearestId ? "Tidak ada jadwal lain setelah event terdekat." : "Tidak ada jadwal tersisa untuk hari ini.")
+        : ((appConfig.endpointUrl || "").trim()
+            ? "Belum ada data yang dimuat. Menunggu sinkronisasi..."
+            : "Belum ada data yang diinput. Buka Atur untuk mengisi URL kalender.");
+      const upcomingEmptyMsg = hasSynced
+        ? "Belum ada jadwal untuk hari-hari berikutnya."
+        : "Belum ada data jadwal berikutnya yang dimuat.";
+
       paintHtmlPage(
         document.getElementById("todayList"),
         document.getElementById("todayPageIndicator"),
         paginationState.todayPages,
         paginationState.todayPageIdx,
-        "Tidak ada jadwal tersisa untuk hari ini.",
+        todayEmptyMsg,
         false
       );
 
@@ -2394,7 +2750,7 @@
         document.getElementById("upcomingPageIndicator"),
         paginationState.upcomingPages,
         paginationState.upcomingPageIdx,
-        "Belum ada jadwal untuk hari-hari berikutnya.",
+        upcomingEmptyMsg,
         false
       );
     }
@@ -2445,12 +2801,255 @@
     }
 
     /* =========================================================================
-       MODAL PENGATURAN, WAKE LOCK, FULLSCREEN LANDSCAPE, & CLOUD SYNC
+       PETA LOKASI CUACA INTERAKTIF (LEAFLET + NOMINATIM)
+       ========================================================================= */
+    function formatIndonesianAddress(addr) {
+      if (!addr) return "";
+      const kelurahan = addr.village || addr.quarter || addr.neighbourhood || (addr.city_district && addr.suburb ? addr.suburb : "") || "";
+      const kecamatan = addr.city_district || addr.subdistrict || (!kelurahan && addr.suburb ? addr.suburb : addr.district) || "";
+      const kota = addr.city || addr.county || addr.town || addr.municipality || "";
+      const provinsi = addr.state || addr.region || "";
+
+      const parts = [kelurahan, kecamatan, kota, provinsi].filter(Boolean);
+      const unique = [];
+      for (const p of parts) {
+        if (!unique.some(u => u.toLowerCase() === p.toLowerCase())) unique.push(p);
+      }
+      return unique.join(", ");
+    }
+
+    function updateAddressPreview(text) {
+      document.getElementById("addressPreviewBox").textContent = `Alamat terpilih: ${text || "—"}`;
+    }
+
+    async function reverseGeocodePosition(lat, lon) {
+      updateAddressPreview("Mengambil detail kelurahan/kecamatan/kota...");
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&addressdetails=1&accept-language=id`,
+          { headers: { "Accept": "application/json" } }
+        );
+        if (!res.ok) throw new Error("Reverse geocode gagal");
+        const json = await res.json();
+        const formatted = formatIndonesianAddress(json.address) || json.display_name || "Lokasi terpilih di peta";
+        draftCoords.address = formatted;
+        updateAddressPreview(formatted);
+      } catch {
+        draftCoords.address = draftCoords.address || "Titik koordinat terpilih di peta";
+        updateAddressPreview(draftCoords.address);
+      }
+    }
+
+    function setMapPin(lat, lon, shouldReverse = true) {
+      draftCoords.lat = Number(lat);
+      draftCoords.lon = Number(lon);
+      if (leafletMap && leafletMarker) {
+        leafletMarker.setLatLng([draftCoords.lat, draftCoords.lon]);
+        leafletMap.setView([draftCoords.lat, draftCoords.lon], Math.max(leafletMap.getZoom(), 14));
+      }
+      if (shouldReverse) reverseGeocodePosition(draftCoords.lat, draftCoords.lon);
+    }
+
+    function initOrRefreshLeafletMap() {
+      const box = document.getElementById("weatherMapBox");
+      if (!navigator.onLine || typeof window.L === "undefined") {
+        if (leafletMap) { leafletMap.remove(); leafletMap = null; leafletMarker = null; }
+        box.textContent = "Peta interaktif tidak tersedia saat sedang offline.";
+        return;
+      }
+
+      if (!leafletMap) {
+        box.textContent = "";
+        leafletMap = L.map(box).setView([draftCoords.lat, draftCoords.lon], 14);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap",
+          maxZoom: 19
+        }).addTo(leafletMap);
+
+        leafletMarker = L.marker([draftCoords.lat, draftCoords.lon], { draggable: true }).addTo(leafletMap);
+        leafletMarker.on("dragend", () => {
+          const pos = leafletMarker.getLatLng();
+          setMapPin(pos.lat, pos.lng, true);
+        });
+
+        leafletMap.on("click", (e) => {
+          setMapPin(e.latlng.lat, e.latlng.lng, true);
+        });
+      } else {
+        leafletMarker.setLatLng([draftCoords.lat, draftCoords.lon]);
+        leafletMap.setView([draftCoords.lat, draftCoords.lon], 14);
+      }
+
+      setTimeout(() => { leafletMap?.invalidateSize(); }, 100);
+    }
+
+    document.getElementById("btnMapSearch").addEventListener("click", async () => {
+      const q = document.getElementById("inMapSearch").value.trim();
+      if (!q) return;
+      modalMsg.textContent = `Mencari "${q}" di peta...`;
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&countrycodes=id&limit=1&accept-language=id`
+        );
+        const arr = await res.json();
+        const hit = arr?.[0];
+        if (!hit) throw new Error("Alamat tidak ditemukan");
+        const addr = formatIndonesianAddress(hit.address) || hit.display_name;
+        draftCoords.address = addr;
+        updateAddressPreview(addr);
+        setMapPin(Number(hit.lat), Number(hit.lon), false);
+        modalMsg.textContent = `Pin peta dipindahkan ke ${addr}`;
+      } catch (err) {
+        modalMsg.textContent = `Gagal mencari alamat: ${err.message}`;
+      }
+    });
+
+    document.getElementById("btnUseMyLocation").addEventListener("click", () => {
+      if (!("geolocation" in navigator)) {
+        modalMsg.textContent = "Perangkat ini tidak mendukung GPS/Geolocation.";
+        return;
+      }
+      modalMsg.textContent = "Mengambil lokasi saat ini...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setMapPin(pos.coords.latitude, pos.coords.longitude, true);
+          modalMsg.textContent = "Pin peta dipindahkan ke lokasi perangkat saat ini.";
+        },
+        (err) => {
+          modalMsg.textContent = `Gagal mengambil lokasi: ${err.message}`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    /* =========================================================================
+       CHIP INPUT AREA LALIN, MULTI RUNNING TEXT, & SEGMENTED PILLS
+       ========================================================================= */
+    function renderAreaChips() {
+      const wrap = document.getElementById("areaChipsWrap");
+      if (!draftAreas.length) {
+        wrap.innerHTML = `<span class="field-hint">Belum ada filter area (semua berita lalin akan masuk).</span>`;
+        return;
+      }
+      wrap.innerHTML = draftAreas.map((area, idx) => `
+        <span class="chip-item">
+          <span>${escapeHtml(area)}</span>
+          <button type="button" class="chip-del" data-idx="${idx}" title="Hapus">×</button>
+        </span>
+      `).join("");
+    }
+
+    document.getElementById("areaChipsWrap").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip-del");
+      if (!btn) return;
+      draftAreas.splice(Number(btn.dataset.idx), 1);
+      renderAreaChips();
+    });
+
+    function addAreaFromInput() {
+      const input = document.getElementById("inAreaTag");
+      const val = input.value.trim();
+      if (!val) return;
+      if (!draftAreas.some(a => a.toLowerCase() === val.toLowerCase())) {
+        draftAreas.push(val);
+        renderAreaChips();
+      }
+      input.value = "";
+    }
+
+    document.getElementById("btnAddAreaTag").addEventListener("click", addAreaFromInput);
+    document.getElementById("inAreaTag").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); addAreaFromInput(); }
+    });
+
+    function renderFooterNotesList() {
+      const wrap = document.getElementById("footerNotesList");
+      if (!draftNotes.length) {
+        wrap.innerHTML = `<span class="field-hint">Belum ada tulisan running text.</span>`;
+        return;
+      }
+      wrap.innerHTML = draftNotes.map((txt, idx) => `
+        <div class="note-row-item">
+          <span>${idx + 1}. ${escapeHtml(txt)}</span>
+          <button type="button" class="chip-del" data-idx="${idx}" title="Hapus tulisan">×</button>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("footerNotesList").addEventListener("click", (e) => {
+      const btn = e.target.closest(".chip-del");
+      if (!btn) return;
+      draftNotes.splice(Number(btn.dataset.idx), 1);
+      renderFooterNotesList();
+    });
+
+    function addNoteFromInput() {
+      const input = document.getElementById("inNewFooterNote");
+      const val = input.value.trim();
+      if (!val) return;
+      draftNotes.push(val);
+      renderFooterNotesList();
+      input.value = "";
+    }
+
+    document.getElementById("btnAddFooterNote").addEventListener("click", addNoteFromInput);
+    document.getElementById("inNewFooterNote").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); addNoteFromInput(); }
+    });
+
+    function renderPillBar(containerId, options, activeVal, onSelect) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = options.map(opt => `
+        <button type="button" class="seg-btn ${Number(opt.value) === Number(activeVal) ? "active" : ""}" data-val="${opt.value}">
+          ${escapeHtml(opt.label)}
+        </button>
+      `).join("");
+      el.onclick = (e) => {
+        const btn = e.target.closest(".seg-btn");
+        if (!btn) return;
+        onSelect(Number(btn.dataset.val));
+        renderPillBar(containerId, options, Number(btn.dataset.val), onSelect);
+      };
+    }
+
+    function renderAllSettingPills() {
+      renderPillBar("trafficHoursBar", [
+        { value: 6, label: "6 Jam" },
+        { value: 12, label: "12 Jam" },
+        { value: 24, label: "24 Jam" },
+        { value: 48, label: "48 Jam" }
+      ], draftIntervals.trafficHours, (v) => { draftIntervals.trafficHours = v; });
+
+      renderPillBar("refreshMinBar", [
+        { value: 2, label: "2 mnt" },
+        { value: 5, label: "5 mnt" },
+        { value: 10, label: "10 mnt" },
+        { value: 15, label: "15 mnt" },
+        { value: 30, label: "30 mnt" }
+      ], draftIntervals.refreshMinutes, (v) => { draftIntervals.refreshMinutes = v; });
+
+      renderPillBar("pageSecBar", [
+        { value: 5, label: "5 dtk" },
+        { value: 8, label: "8 dtk" },
+        { value: 10, label: "10 dtk" },
+        { value: 15, label: "15 dtk" },
+        { value: 20, label: "20 dtk" }
+      ], draftIntervals.paginationSeconds, (v) => { draftIntervals.paginationSeconds = v; });
+
+      renderPillBar("retrySecBar", [
+        { value: 10, label: "10 dtk" },
+        { value: 20, label: "20 dtk" },
+        { value: 30, label: "30 dtk" },
+        { value: 60, label: "60 dtk" }
+      ], draftIntervals.retrySecondsOnFail, (v) => { draftIntervals.retrySecondsOnFail = v; });
+    }
+
+    /* =========================================================================
+       MODAL PENGATURAN, WAKE LOCK, AUTO FULLSCREEN, & CLOUD SYNC
        ========================================================================= */
     const modal = document.getElementById("settingsModal");
     const modalMsg = document.getElementById("modalMsg");
 
-    // 1. Tahan Layar Tetap Menyala Otomatis (Screen Wake Lock API)
     let wakeLockObj = null;
     async function keepScreenAwake() {
       if (!("wakeLock" in navigator)) return;
@@ -2464,32 +3063,54 @@
       if (document.visibilityState === "visible") keepScreenAwake();
     });
 
+    function tryAutoFullscreen() {
+      if (document.fullscreenElement || window.matchMedia("(display-mode: fullscreen)").matches) return;
+      document.documentElement.requestFullscreen?.()
+        .then(() => screen.orientation?.lock?.("landscape").catch(() => {}))
+        .catch(() => {});
+    }
+
     function openSettings() {
       document.getElementById("inEndpoint").value = appConfig.endpointUrl || "";
       document.getElementById("inTitle").value = appConfig.boardTitle || "";
       document.getElementById("inSubtitle").value = appConfig.boardSubtitle || "";
-      document.getElementById("inFont").value = appConfig.fontChoice || "inter";
-      document.getElementById("inLat").value = appConfig.latitude;
-      document.getElementById("inLon").value = appConfig.longitude;
-      document.getElementById("inTrafficAreas").value = appConfig.trafficAreas || "";
-      document.getElementById("inTrafficHours").value = appConfig.trafficHours || 24;
-      document.getElementById("inRefreshMin").value = appConfig.refreshMinutes || 5;
-      document.getElementById("inPageSec").value = appConfig.paginationSeconds || 10;
-      document.getElementById("inRetrySec").value = appConfig.retrySecondsOnFail || 20;
-      document.getElementById("inFooterNote").value = appConfig.footerNote || "";
+
+      draftCoords = {
+        lat: Number(appConfig.latitude) || DEFAULT_CONFIG.latitude,
+        lon: Number(appConfig.longitude) || DEFAULT_CONFIG.longitude,
+        address: appConfig.weatherAddress || ""
+      };
+      updateAddressPreview(draftCoords.address);
+
+      draftAreas = Array.isArray(appConfig.trafficAreas) ? [...appConfig.trafficAreas] : [];
+      renderAreaChips();
+
+      // Hanya isi yang benar-benar diinput user (bukan fallback)
+      draftNotes = Array.isArray(appConfig.footerNotes)
+        ? appConfig.footerNotes.filter(t => t && t !== EMPTY_TICKER_FALLBACK)
+        : [];
+      renderFooterNotesList();
+
+      draftIntervals = {
+        trafficHours: appConfig.trafficHours || 12,
+        refreshMinutes: appConfig.refreshMinutes || 5,
+        paginationSeconds: appConfig.paginationSeconds || 10,
+        retrySecondsOnFail: appConfig.retrySecondsOnFail || 20
+      };
+      renderAllSettingPills();
 
       const cur = getNowDate();
       document.getElementById("inTestTime").value = formatClockColonWIB(cur).slice(0, 5);
       modalMsg.textContent = "";
       modal.classList.add("open");
+
+      setTimeout(initOrRefreshLeafletMap, 80);
     }
 
     function closeSettings() {
-      applyFontChoice(appConfig.fontChoice);
       modal.classList.remove("open");
     }
 
-    // 2. Fullscreen + Kunci Orientasi Landscape
     async function toggleFullscreen() {
       try {
         if (!document.fullscreenElement) {
@@ -2501,31 +3122,18 @@
       } catch (err) {}
     }
 
-    // 3. Sentuhan pertama pada layar (di luar tombol/modal) otomatis aktifkan Wake Lock & Fullscreen Landscape
-    let autoFsDone = false;
-    document.addEventListener("click", (e) => {
-      keepScreenAwake();
-      if (autoFsDone) return;
-      if (e.target.closest(".footer-tools, .modal-backdrop")) return;
-      if (!document.fullscreenElement && !window.matchMedia("(display-mode: fullscreen)").matches) {
-        autoFsDone = true;
-        document.documentElement.requestFullscreen?.()
-          .then(() => screen.orientation?.lock?.("landscape").catch(() => {}))
-          .catch(() => {});
-      } else {
-        autoFsDone = true;
-      }
+    let modalBackdropMouseDown = false;
+    modal.addEventListener("mousedown", (e) => {
+      modalBackdropMouseDown = (e.target === modal);
     });
-
-    document.getElementById("inFont").addEventListener("change", (e) => {
-      applyFontChoice(e.target.value);
+    modal.addEventListener("click", (e) => {
+      if (modalBackdropMouseDown && e.target === modal) closeSettings();
+      modalBackdropMouseDown = false;
     });
 
     document.getElementById("btnSettings").addEventListener("click", openSettings);
     document.getElementById("btnCloseModal").addEventListener("click", closeSettings);
     document.getElementById("btnFullscreen").addEventListener("click", toggleFullscreen);
-
-    modal.addEventListener("click", (e) => { if (e.target === modal) closeSettings(); });
 
     document.addEventListener("keydown", (e) => {
       if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
@@ -2548,7 +3156,16 @@
       activePopup = null;
       lastRenderKey = "";
       rebuildAllViews(true);
-      modalMsg.textContent = `Jam simulasi aktif: ${val}:00 WIB.`;
+
+      const todayStr = getDateStringWIB(0, new Date(getNowMs()));
+      const todayEvs = getTodayData(todayStr, getNowMs()).timed;
+      const remList = todayEvs
+        .filter(e => e.reminders && e.reminders.length)
+        .map(e => `${e.title} (${e.reminders.join(",")} mnt)`);
+
+      modalMsg.textContent = remList.length
+        ? `Jam simulasi aktif: ${val}:00 WIB • Reminder terdeteksi: ${remList.join("; ")}`
+        : `Jam simulasi aktif: ${val}:00 WIB • Catatan: belum ada event hari ini yang membawa data reminder manual dari kalender.`;
     });
 
     document.getElementById("btnResetTestTime").addEventListener("click", () => {
@@ -2561,58 +3178,60 @@
       modalMsg.textContent = "Kembali ke jam nyata.";
     });
 
-    document.getElementById("btnFindCity").addEventListener("click", async () => {
-      const q = document.getElementById("inCitySearch").value.trim();
-      if (!q) return;
-      modalMsg.textContent = `Mencari koordinat "${q}"...`;
-      try {
-        const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=1&language=id`);
-        const json = await res.json();
-        const hit = json.results?.[0];
-        if (!hit) throw new Error("Lokasi tidak ditemukan");
-        document.getElementById("inLat").value = hit.latitude.toFixed(4);
-        document.getElementById("inLon").value = hit.longitude.toFixed(4);
-        modalMsg.textContent = `Koordinat ${hit.name} diterapkan (${hit.latitude.toFixed(4)}, ${hit.longitude.toFixed(4)})`;
-      } catch (err) {
-        modalMsg.textContent = `Gagal: ${err.message}`;
-      }
-    });
-
     document.getElementById("btnSaveSync").addEventListener("click", async () => {
+      const pendingNote = document.getElementById("inNewFooterNote").value.trim();
+      if (pendingNote) {
+        draftNotes.push(pendingNote);
+        document.getElementById("inNewFooterNote").value = "";
+        renderFooterNotesList();
+      }
+      const pendingArea = document.getElementById("inAreaTag").value.trim();
+      if (pendingArea && !draftAreas.some(a => a.toLowerCase() === pendingArea.toLowerCase())) {
+        draftAreas.push(pendingArea);
+        document.getElementById("inAreaTag").value = "";
+        renderAreaChips();
+      }
+
+      const cleanNotes = draftNotes.filter(t => t && t !== EMPTY_TICKER_FALLBACK);
+
       const newCfg = {
         endpointUrl: document.getElementById("inEndpoint").value.trim(),
         boardTitle: document.getElementById("inTitle").value.trim() || DEFAULT_CONFIG.boardTitle,
         boardSubtitle: document.getElementById("inSubtitle").value.trim(),
-        fontChoice: document.getElementById("inFont").value || "inter",
-        latitude: Number(document.getElementById("inLat").value) || DEFAULT_CONFIG.latitude,
-        longitude: Number(document.getElementById("inLon").value) || DEFAULT_CONFIG.longitude,
-        trafficAreas: document.getElementById("inTrafficAreas").value.trim(),
-        trafficHours: Math.max(1, Number(document.getElementById("inTrafficHours").value) || 24),
-        refreshMinutes: Math.max(1, Number(document.getElementById("inRefreshMin").value) || 5),
-        paginationSeconds: Math.max(5, Number(document.getElementById("inPageSec").value) || 10),
-        retrySecondsOnFail: Math.max(5, Number(document.getElementById("inRetrySec").value) || 20),
-        footerNote: document.getElementById("inFooterNote").value.trim()
+        weatherAddress: draftCoords.address,
+        latitude: draftCoords.lat,
+        longitude: draftCoords.lon,
+        trafficAreas: [...draftAreas],
+        trafficHours: draftIntervals.trafficHours,
+        refreshMinutes: draftIntervals.refreshMinutes,
+        paginationSeconds: draftIntervals.paginationSeconds,
+        retrySecondsOnFail: draftIntervals.retrySecondsOnFail,
+        footerNotes: [...cleanNotes] // Simpan array kosong [] bila memang dikosongkan
       };
 
       saveConfigLocal(newCfg);
-      lastTickerKey = "";
+      startNextFooterTicker(true);
       restartPaginationTimer();
       fetchWeatherAndAir();
       rebuildAllViews(true);
 
       if (appConfig.endpointUrl) {
-        modalMsg.textContent = "Menyimpan pengaturan ke Cloud Apps Script & sinkronisasi...";
+        modalMsg.textContent = "Menyimpan pengaturan ke Cloud & sinkronisasi...";
         const pushRes = await pushSharedSettingsToCloud(newCfg);
         const fetchOk = await fetchSchedule();
         if (pushRes.ok && fetchOk) {
-          modalMsg.textContent = "Berhasil! Pengaturan tersimpan di Cloud & akan otomatis diikuti perangkat lain.";
+          modalMsg.textContent = "Tersimpan di Cloud & tersinkron!";
+          showRibbon("Pengaturan tersimpan ke Cloud & tersinkron", "success", 3800);
         } else if (fetchOk) {
-          modalMsg.textContent = "Data tersinkron, namun gagal menyimpan setting ke Cloud (pastikan doPost sudah dideploy versi terbaru).";
+          modalMsg.textContent = "Data tersinkron, namun gagal menyimpan setting ke Cloud.";
+          showRibbon("Gagal menyimpan pengaturan ke Cloud", "warn", 4200);
         } else {
-          modalMsg.textContent = "Gagal terhubung ke Apps Script. Menampilkan cache lokal.";
+          modalMsg.textContent = "Gagal terhubung ke Apps Script.";
+          showRibbon("Gagal terhubung ke server Apps Script", "error", 4200);
         }
       } else {
-        modalMsg.textContent = "Pengaturan disimpan secara lokal (URL Apps Script belum diisi).";
+        modalMsg.textContent = "Pengaturan disimpan secara lokal.";
+        showRibbon("Pengaturan lokal disimpan", "info", 3500);
       }
     });
 
@@ -2620,51 +3239,41 @@
       const sample = generateSamplePayload();
       triggeredMilestones.clear();
       activePopup = null;
-      saveCache(sample);
       applyPayload(sample, navigator.onLine);
-      modalMsg.textContent = "Sample data berhasil dimuat.";
+      modalMsg.textContent = "Sample data sementara berhasil dimuat.";
     });
-
-    document.getElementById("btnExportJson").addEventListener("click", () => {
-      const exportObj = {
-        generatedAt: scheduleState.generatedAt || new Date().toISOString(),
-        trafficNews: scheduleState.trafficNews,
-        events: scheduleState.events
+	
+	document.getElementById("btnTestPopupNow").addEventListener("click", () => {
+      const nowMs = getNowMs();
+      const popupEl = document.getElementById("alertPopup");
+      activePopup = {
+        eventId: "manual-test-popup",
+        startMs: nowMs + 5 * 60000,
+        endMs: nowMs + 65 * 60000,
+        dayDate: getDateStringWIB(0, new Date(nowMs)),
+        title: "Tes Notifikasi Pengingat Acara",
+        location: "Ruang Keluarga",
+        expiresAtRealMs: Date.now() + 10 * 1000
       };
-      const blob = new Blob([JSON.stringify(exportObj, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `jadwal-backup-${getDateStringWIB(0)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      modalMsg.textContent = "Backup JSON diunduh.";
-    });
-
-    document.getElementById("btnImportJson").addEventListener("click", () => {
-      document.getElementById("fileImportInput").click();
-    });
-
-    document.getElementById("fileImportInput").addEventListener("change", async (e) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-      try {
-        const parsed = JSON.parse(await file.text());
-        if (!parsed || !Array.isArray(parsed.events)) throw new Error("Format JSON salah");
-        saveCache(parsed);
-        applyPayload(parsed, navigator.onLine);
-        modalMsg.textContent = `Berhasil mengimpor ${parsed.events.length} agenda.`;
-      } catch (err) {
-        modalMsg.textContent = `Gagal import: ${err.message}`;
-      } finally {
-        e.target.value = "";
-      }
+      document.getElementById("popupCountdown").textContent = "dalam 5 menit";
+      document.getElementById("popupTitle").textContent = activePopup.title;
+      document.getElementById("popupMeta").innerHTML = `${escapeHtml(formatEventTimeLabel(activePopup))} &nbsp;•&nbsp; ${SVG_PIN} Ruang Keluarga`;
+      popupEl.classList.add("open");
     });
 
     document.getElementById("btnClearCache").addEventListener("click", () => {
       localStorage.removeItem(STORAGE_KEYS.CACHE);
       localStorage.removeItem(STORAGE_KEYS.WEATHER_CACHE);
-      modalMsg.textContent = "Cache jadwal & cuaca dihapus.";
+      scheduleState.events = [];
+      scheduleState.trafficNews = [];
+      scheduleState.generatedAt = null;
+      weatherState = null;
+      triggeredMilestones.clear();
+      activePopup = null;
+      renderWeatherWidget();
+      rebuildAllViews(true);
+      modalMsg.textContent = "Cache jadwal & cuaca dihapus. Tampilan dikosongkan.";
+      showRibbon("Cache lokal berhasil dihapus", "info", 3500);
     });
 
     /* =========================================================================
@@ -2672,20 +3281,27 @@
        ========================================================================= */
     function init() {
       keepScreenAwake();
-	  if ("serviceWorker" in navigator) {
+      tryAutoFullscreen();
+      checkInterFontLoaded();
+
+      if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("./sw.js").catch(() => {});
       }
-      applyFontChoice(appConfig.fontChoice);
 
       const cached = loadCache();
       const hasUrl = Boolean((appConfig.endpointUrl || "").trim());
 
-      if (cached && Array.isArray(cached.events) && cached.events.length > 0) {
+      if (cached && Array.isArray(cached.events)) {
         applyPayload(cached, navigator.onLine);
       } else {
-        applyPayload(generateSamplePayload(), navigator.onLine);
+        scheduleState.events = [];
+        scheduleState.trafficNews = [];
+        scheduleState.generatedAt = null;
+        scheduleState.isOnline = navigator.onLine;
+        rebuildAllViews(true);
       }
 
+      startNextFooterTicker(true);
       fetchWeatherAndAir();
       if (hasUrl) fetchSchedule();
 
@@ -2695,6 +3311,7 @@
       window.addEventListener("online", () => {
         scheduleState.isOnline = true;
         renderStatusOnly();
+        showRibbon("Koneksi internet kembali terhubung! Menyinkronkan data...", "success", 3800);
         fetchWeatherAndAir();
         if ((appConfig.endpointUrl || "").trim()) fetchSchedule();
       });
@@ -2702,10 +3319,10 @@
       window.addEventListener("offline", () => {
         scheduleState.isOnline = false;
         renderStatusOnly();
+        showRibbon("Koneksi internet terputus! Menggunakan data sinkronisasi terakhir.", "error", 5200);
       });
 
       window.addEventListener("resize", () => {
-        lastTickerKey = "";
         rebuildAllViews(true);
       });
 
